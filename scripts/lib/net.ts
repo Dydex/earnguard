@@ -60,12 +60,23 @@ export function bind(id: string, wasmPath: string): Bound {
 
 // ---------------------------------------------------------------- accounts
 
+/** Fund a testnet account through friendbot. Friendbot can take 5-10 s and
+ * occasionally drops connections, so try a few times. */
 export async function fund(who: Keypair | string): Promise<void> {
   const addr = typeof who === "string" ? who : who.publicKey();
-  const r = await fetch(`${TESTNET.friendbot}/?addr=${addr}`);
-  if (!r.ok && r.status !== 400) {
-    throw new Error(`friendbot ${r.status}: ${await r.text()}`);
+  let last: unknown;
+  for (let attempt = 0; attempt < 4; attempt++) {
+    try {
+      const r = await fetch(`${TESTNET.friendbot}/?addr=${addr}`, { signal: AbortSignal.timeout(30_000) });
+      // 400 means the account already exists, which is what we wanted.
+      if (r.ok || r.status === 400) return;
+      last = new Error(`friendbot ${r.status}: ${(await r.text()).slice(0, 200)}`);
+    } catch (e) {
+      last = e;
+    }
+    await new Promise((res) => setTimeout(res, 2000 * (attempt + 1)));
   }
+  throw last;
 }
 
 // ---------------------------------------------------------------- sending
