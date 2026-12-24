@@ -6,3 +6,5 @@ node_modules/
 .stellar/
 dist/
 demo-out/
+.playground/
+app/dist/

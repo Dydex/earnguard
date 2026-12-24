@@ -11,14 +11,18 @@
     "demo": "node scripts/demo.ts",
     "keeper": "node keeper/keeper.ts",
     "typecheck": "tsc -p .",
-    "snapshot": "node scripts/mainnet-snapshot.ts"
+    "snapshot": "node scripts/mainnet-snapshot.ts",
+    "app:build": "vite build --config app/vite.config.ts",
+    "app": "npm run app:build && node app/server.ts"
   },
   "dependencies": {
+    "@stellar/freighter-api": "^6.0.2",
     "@stellar/stellar-sdk": "^17.5.0"
   },
   "devDependencies": {
     "@types/node": "^26.6.12",
-    "typescript": "^7.1.2"
+    "typescript": "^7.1.2",
+    "vite": "^8.4.6"
   },
   "license": "MIT"
 }
