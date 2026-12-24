@@ -40,7 +40,15 @@ export interface Deployment {
   network: "testnet";
   deployedAt: string;
   deployer: string;
-  assets: { usdc: string; blnd: string; xlm: string; usdcCode: string; blndCode: string };
+  assets: {
+    usdc: string;
+    blnd: string;
+    xlm: string;
+    usdcCode: string;
+    blndCode: string;
+    /** Issued $1 collateral (COLLx), only with `issuedCollateral`. */
+    coll?: string;
+  };
   contracts: {
     comet: string;
     emitter: string;
@@ -113,7 +121,16 @@ export const RESERVE = {
 
 export const PRICES = { usdc: usd(1), xlm: usd(0.25) };
 
-export async function deployStack(log: (s: string) => void = console.log): Promise<Stack> {
+export interface StackOptions {
+  /** Add a deployer-issued $1 collateral asset (COLLx) so a borrower can
+   * drain a large pool without friendbot-sized XLM. */
+  issuedCollateral?: boolean;
+}
+
+export async function deployStack(
+  log: (s: string) => void = console.log,
+  opts: StackOptions = {},
+): Promise<Stack> {
   const deployer = Keypair.random();
   await fund(deployer);
   const me = deployer.publicKey();
@@ -123,12 +140,14 @@ export async function deployStack(log: (s: string) => void = console.log): Promi
   // mistakes them for Circle's USDC or Blend's BLND.
   const usdcAsset = new Asset("USDCx", me);
   const blndAsset = new Asset("BLNDx", me);
-  for (const a of [usdcAsset, blndAsset]) {
+  const collAsset = new Asset("COLLx", me);
+  for (const a of opts.issuedCollateral ? [usdcAsset, blndAsset, collAsset] : [usdcAsset, blndAsset]) {
     txs[`sac_${a.code}`] = (await sendOp(deployer, Operation.createStellarAssetContract({ asset: a }))).hash;
   }
   const usdc = usdcAsset.contractId(TESTNET.passphrase);
   const blnd = blndAsset.contractId(TESTNET.passphrase);
   const xlm = Asset.native().contractId(TESTNET.passphrase);
+  const coll = opts.issuedCollateral ? collAsset.contractId(TESTNET.passphrase) : undefined;
   log(`assets   USDCx ${usdc}\n         BLNDx ${blnd}`);
 
   // Backstop token: an 80/20 BLND:USDC Comet pool, as on mainnet.
@@ -211,8 +230,8 @@ export async function deployStack(log: (s: string) => void = console.log): Promi
   const oracle = bind(oracleD.id, WASM.oracle);
   txs.oracle_prices = (
     await invoke(deployer, oracle, "set_prices", {
-      assets: [usdc, xlm],
-      prices: [PRICES.usdc, PRICES.xlm],
+      assets: coll ? [usdc, xlm, coll] : [usdc, xlm],
+      prices: coll ? [PRICES.usdc, PRICES.xlm, usd(1)] : [PRICES.usdc, PRICES.xlm],
     })
   ).hash;
   log(`oracle   ${oracle.id} (demo feed: USDCx $1.00, XLM $0.25)`);
@@ -230,10 +249,12 @@ export async function deployStack(log: (s: string) => void = console.log): Promi
   const pool = bind(poolDeploy.value, WASM.pool);
   log(`pool     ${pool.id}`);
 
-  for (const [asset, metadata] of [
+  const reserves: [string, object][] = [
     [usdc, RESERVE.usdc],
     [xlm, RESERVE.xlm],
-  ] as const) {
+  ];
+  if (coll) reserves.push([coll, { ...RESERVE.xlm, index: 2 }]);
+  for (const [asset, metadata] of reserves) {
     await invoke(deployer, pool, "queue_set_reserve", { asset, metadata });
     await invoke(deployer, pool, "set_reserve", { asset });
   }
@@ -259,7 +280,7 @@ export async function deployStack(log: (s: string) => void = console.log): Promi
     network: "testnet",
     deployedAt: new Date().toISOString(),
     deployer: me,
-    assets: { usdc, blnd, xlm, usdcCode: usdcAsset.code, blndCode: blndAsset.code },
+    assets: { usdc, blnd, xlm, usdcCode: usdcAsset.code, blndCode: blndAsset.code, ...(coll ? { coll } : {}) },
     contracts: {
       comet: comet.id,
       emitter: emitter.id,
@@ -282,7 +303,7 @@ const sendOp = (source: Keypair, op: xdr.Operation) => send(source, op);
  */
 export async function createUsers(
   stack: Pick<Stack, "deployer" | "usdcAsset">,
-  users: { kp: Keypair; xlm: string | null; usdcx: string }[],
+  users: { kp: Keypair; xlm: string | null; usdcx: string; extra?: { asset: Asset; amount: string }[] }[],
 ): Promise<string> {
   const account = await server.getAccount(stack.deployer.publicKey());
   const b = new TransactionBuilder(account, {
@@ -298,6 +319,10 @@ export async function createUsers(
       b.addOperation(
         Operation.payment({ destination: u.kp.publicKey(), asset: stack.usdcAsset, amount: u.usdcx }),
       );
+    }
+    for (const x of u.extra ?? []) {
+      b.addOperation(Operation.changeTrust({ asset: x.asset, source: u.kp.publicKey() }));
+      b.addOperation(Operation.payment({ destination: u.kp.publicKey(), asset: x.asset, amount: x.amount }));
     }
   }
   const t = b.setTimeout(120).build();

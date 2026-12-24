@@ -60,8 +60,9 @@ export function bind(id: string, wasmPath: string): Bound {
 
 // ---------------------------------------------------------------- accounts
 
-export async function fund(kp: Keypair): Promise<void> {
-  const r = await fetch(`${TESTNET.friendbot}/?addr=${kp.publicKey()}`);
+export async function fund(who: Keypair | string): Promise<void> {
+  const addr = typeof who === "string" ? who : who.publicKey();
+  const r = await fetch(`${TESTNET.friendbot}/?addr=${addr}`);
   if (!r.ok && r.status !== 400) {
     throw new Error(`friendbot ${r.status}: ${await r.text()}`);
   }

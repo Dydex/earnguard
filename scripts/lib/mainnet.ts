@@ -26,7 +26,18 @@ const backstopSpec = contract.Spec.fromWasm(wasm("backstop.wasm"));
 const factorySpec = contract.Spec.fromWasm(wasm("pool_factory.wasm"));
 const server = new rpc.Server(MAINNET.rpcUrl);
 
+// Public RPCs behind load balancers occasionally answer from a node that is
+// out of sync; retry once before giving up.
 async function read<T>(id: string, spec: contract.Spec, method: string, args: Record<string, unknown>): Promise<T> {
+  try {
+    return await readOnce<T>(id, spec, method, args);
+  } catch {
+    await new Promise((r) => setTimeout(r, 1000));
+    return readOnce<T>(id, spec, method, args);
+  }
+}
+
+async function readOnce<T>(id: string, spec: contract.Spec, method: string, args: Record<string, unknown>): Promise<T> {
   const account = await server.getAccount(MAINNET.source);
   const tx = new TransactionBuilder(account, { fee: BASE_FEE, networkPassphrase: MAINNET.passphrase })
     .addOperation(Operation.invokeContractFunction({ contract: id, function: method, args: spec.funcArgsToScVals(method, args) }))
