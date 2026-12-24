@@ -1,0 +1,211 @@
+# Earn Guard
+
+Stop-loss orders for Blend deposits on Stellar.
+
+A depositor in a Blend pool, including the one behind Varial (formerly
+Freighter) Earn, sets the conditions under which they want out:
+
+- utilization reaches X%,
+- Y% of the pool's backstop is queued to leave,
+- or the pool goes on ice.
+
+They then sign one exit order. When a condition is met, any keeper can
+submit the order and the money goes back to the depositor's own wallet.
+Nobody else can move it, change it or send it anywhere else.
+
+```
+npm install && npm run demo      # full scenario on Stellar testnet, ~3 minutes
+```
+
+## The problem
+
+A Blend lender can only withdraw cash that borrowers have not taken. When
+utilization approaches 100%, withdrawals start to fail with Blend error
+`1207 InvalidUtilRate`. Varial's own wallet code names this case:
+`BLEND_ERROR_INVALID_UTIL_RATE = 1207`, "the withdrawal would push
+utilization past the cap". Whoever leaves first gets out. Everyone else
+waits for borrowers to repay.
+
+The live mainnet pool that Varial Earn deposits into (`npm run snapshot`,
+read on 2026-12-24):
+
+| Fixed v2.1 USDC reserve | value |
+|---|---|
+| supplied | $13.88M |
+| borrowed | $12.39M |
+| free to withdraw | $1.50M |
+| utilization | 89.2% (borrow cap 90%) |
+| backstop queued for withdrawal | 6.0% |
+
+Borrowers cannot push utilization past the 90% cap. Above 90%, the only
+thing raising it is lenders leaving. A guard set at 90% therefore fires on
+the first sign of a run, while there is still cash to take.
+
+Earn users are not watching utilization charts. Earn Guard watches for them.
+
+## How it works
+
+```
+depositor                         chain                              keeper (anyone)
+─────────                         ─────                              ───────────────
+arm(user, pool, policy)  ───────▶ EarnGuard stores the policy
+sign exit order (offline) ─────────────────────────────────────────▶ holds the order
+
+                                  pool crosses a threshold
+                                                                     guard.check() == tripped
+                                  guard.exit(user, pool, c, s) ◀──── submits order, pays fee
+                                    ├─ re-reads the pool, refuses if calm
+                                    ├─ clears the policy (one-shot)
+                                    └─ pool.submit(user, user, user, [withdraw c, s])
+                                         └─ USDC ─▶ user's wallet
+```
+
+The exit order is a single Soroban authorization entry covering exactly this
+tree:
+
+```
+EarnGuard.exit(user, pool, collateral, supply)
+  └─ BlendPool.submit(from=user, spender=user, to=user, [WithdrawCollateral, Withdraw])
+```
+
+Because the user's signature covers every argument of both calls:
+
+- **The money can only go to the user.** `to = user` is part of the signed
+  call. A keeper that changes it invalidates the signature.
+- **The amount is fixed.** Changing the amounts, or pointing the order at
+  someone else, fails authorization (tested).
+- **The keeper cannot pick the moment.** `exit` re-reads utilization, the
+  backstop queue and the pool status on chain in the same transaction. If the
+  pool is calm, it reverts with `NotTripped`.
+- **Each order works once.** The policy is cleared on success, and Soroban
+  spends the order's nonce. Re-arming does not revive an old order (shown in
+  the demo, step 8).
+- **The guard holds nothing.** No admin, no upgrade path, no custody. Funds
+  move directly from the pool to the user. The guard only acts as a
+  condition gate. It is bound at deploy time to one Blend backstop and pool
+  factory, and only accepts pools that factory created (`is_pool`).
+
+Deposits made through Varial Earn sit in Blend's *collateral* bucket
+(`SupplyCollateral`). Plain Blend deposits sit in *supply*. An order can
+withdraw from either or both. A bucket the user doesn't use is signed as `0`,
+because Blend rejects a withdrawal from an empty bucket (`1217`).
+
+## For judges
+
+Requirements: Node ≥ 22.18 (runs TypeScript directly). Rust is optional, only
+needed to rebuild the contracts.
+
+```sh
+npm install
+npm run demo          # deploys everything fresh on testnet and plays the scenario
+npm run snapshot      # read-only: the guard's formula against the live mainnet pool
+cargo test            # 17 contract tests against Blend's real v2 wasm (needs Rust)
+npm run typecheck
+```
+
+The demo creates its own friendbot accounts and needs no keys or config.
+It deploys a full Blend v2 stack from [vendor/blend-v2](vendor/blend-v2)
+(pool, backstop and pool factory byte-identical to mainnet v2.1), plus a
+demo price feed and Earn Guard. Then:
+
+1. Alice and Bob each deposit 50 USDCx as collateral, Varial Earn style, and
+   a lender deposits 900.
+2. Alice arms a guard at 90% utilization and signs an exit order. Bob does
+   nothing.
+3. A borrower takes 850 (85%). The keeper sees `Calm`.
+4. The borrower takes 70 more (92%). The keeper submits Alice's order, and
+   she gets 50.00 USDCx back.
+5. Bob's withdrawal is refused by Blend with `InvalidUtilRate` (1207). His
+   money is stuck.
+6. Alice re-arms. Her old order is still dead because its nonce is spent.
+
+### Reference run (testnet, 2026-12-24)
+
+Full log: [deployments/testnet-demo.log](deployments/testnet-demo.log). IDs and
+hashes: [deployments/testnet.json](deployments/testnet.json).
+
+| | |
+|---|---|
+| Earn Guard | [`CC22CIJMJDQWD6JSXH7JXI35ABU5YUMH53MIKF3LAODHWZZPKDRQFYMC`](https://stellar.expert/explorer/testnet/contract/CC22CIJMJDQWD6JSXH7JXI35ABU5YUMH53MIKF3LAODHWZZPKDRQFYMC) |
+| Blend pool | [`CAYALX5DRYDCKKN5MF3ZZPS3GXEDJBMZ75KDLRYUFOI6QZSYXPKMZB6V`](https://stellar.expert/explorer/testnet/contract/CAYALX5DRYDCKKN5MF3ZZPS3GXEDJBMZ75KDLRYUFOI6QZSYXPKMZB6V) |
+| Backstop / pool factory | `CCSIEF42…O3UH` / `CARKNC53…HHUQ` |
+| Alice arms (fee 0.0932 XLM) | [`9d755024…918b`](https://stellar.expert/explorer/testnet/tx/9d755024b95dd65a5a2ef7884e4b05f21cb33e9045d8ccb8db17bf4b7acc918b) |
+| Borrow to 92% | [`b26d7289…7cbe`](https://stellar.expert/explorer/testnet/tx/b26d7289bca28dd9a88b818c1a7cc843ee3e496b214216eebaca537de0457cbe) |
+| **Keeper submits Alice's exit** (fee 0.0038 XLM, paid by keeper) | [`5f05345d…e82e`](https://stellar.expert/explorer/testnet/tx/5f05345d54c85bd708d2f95cc29aafb477169b9cc0383925f0b40474fe58e82e) |
+
+### Where to look
+
+| path | what |
+|---|---|
+| [contracts/earn-guard/src/lib.rs](contracts/earn-guard/src/lib.rs) | the contract (~270 lines of code plus doc comments) |
+| [contracts/earn-guard/src/test.rs](contracts/earn-guard/src/test.rs) | tests on Blend's real v2 pool, backstop and factory |
+| [keeper/order.ts](keeper/order.ts) | building and signing an exit order by hand (simulation can't produce it: the call reverts while the pool is calm) |
+| [keeper/keeper.ts](keeper/keeper.ts) | the keeper: `node keeper/keeper.ts <orders-dir>` |
+| [scripts/lib/stack.ts](scripts/lib/stack.ts) | deploying Blend v2 on testnet from the wasms |
+| [scripts/mainnet-snapshot.ts](scripts/mainnet-snapshot.ts) | the live mainnet check |
+
+## Contract interface
+
+```rust
+fn __constructor(backstop: Address, pool_factory: Address)
+fn arm(user, pool, policy: Policy)          // user auth
+fn disarm(user, pool)                       // user auth
+fn exit(user, pool, collateral: i128, supply: i128) -> i128   // user auth (pre-signed), anyone submits
+fn check(user, pool) -> Reason              // Calm | Utilization | BackstopQueue | PoolOnIce
+fn read(pool, asset) -> Reading             // util_bps, q4w_bps, status
+fn policy(user, pool) -> Option<Policy>
+struct Policy { asset, max_util_bps, max_q4w_bps, exit_on_ice }
+```
+
+`WITHDRAW_ALL = i64::MAX` leaves a bucket entirely, because Blend caps each
+withdrawal at the balance. It is not `i128::MAX`, because that would overflow
+Blend's b-token maths once `b_rate` drops after a bad-debt write-down.
+
+For the mainnet Blend v2.1 deployment the constructor arguments are backstop
+`CCS4AZ5ORM6VLLPJTJUFRNXWBMHOO3L5WHHRPL2ZMILE35ZDMQFHOQMJ` and pool factory
+`CACUXRNBUFV7BFPKUDLVJFQI6H7EHHNSJPOFJSCWJCYUUYMORM6C63AL`. The factory
+returns `is_pool(Fixed v2.1) = true`. The guard is not deployed on mainnet.
+
+## Limits, stated plainly
+
+- **First out, not guaranteed out.** The guard gets you out early, not
+  necessarily in full. If free liquidity is already smaller than your
+  position, Blend refuses the full exit and the transaction reverts. You
+  keep your policy and pay nothing. A smaller signed tranche can still go
+  through (tested: `smaller_tranche_still_exits_when_liquidity_is_short`).
+  Signing a ladder of orders is the remedy.
+- **Keeper liveness.** If no keeper is running, nothing happens. Anyone can
+  run one, and an order is worthless to a keeper except as a service, so
+  several keepers can hold the same order safely.
+- **Order lifetime.** A signed order expires at a ledger the user chooses,
+  at most the network's `max_entry_ttl`: 3,110,400 ledgers, about 180 days,
+  read from testnet and mainnet config. The demo uses 30 days. The policy
+  entry's TTL is extended to about 120 days on `arm`. Re-arming refreshes it,
+  and so does any submitted transaction that reads it. A policy left alone
+  for longer gets archived and must be restored or re-armed.
+- **It moves the run earlier for guarded users.** That is the point for the
+  user, and it is what an attentive depositor already does by hand. It does
+  not add withdrawals that would not otherwise happen, and Blend's rate curve
+  still responds to them.
+- **Demo assets and prices.** On testnet, USDCx and BLNDx are tokens issued
+  by the demo deployer, and prices come from an admin-set demo oracle. The
+  oracle is a test fixture and must never be used with real funds.
+
+## Layout
+
+```
+contracts/earn-guard   the guard (Soroban, soroban-sdk 25)
+contracts/demo-oracle  SEP-40 price feed for the testnet pool
+keeper/                exit orders and the keeper
+scripts/               testnet deploy, demo, mainnet snapshot
+vendor/blend-v2        Blend's MIT-licensed v2 wasms, with hashes
+artifacts/             built guard and oracle wasms used by the scripts
+deployments/           the reference testnet run
+```
+
+Rebuild the wasms with `npm run build:contracts`, which runs cargo and copies
+the output into `artifacts/`.
+
+## License
+
+MIT. Blend wasms in `vendor/blend-v2` are © Blend, MIT.

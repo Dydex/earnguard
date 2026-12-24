@@ -6,7 +6,7 @@
     "node": ">=22.18"
   },
   "scripts": {
-    "build:contracts": "cargo build --target wasm32v1-none --release",
+    "build:contracts": "cargo build --target wasm32v1-none --release && cp target/wasm32v1-none/release/earn_guard.wasm target/wasm32v1-none/release/demo_oracle.wasm artifacts/",
     "deploy:testnet": "node scripts/deploy-testnet.ts",
     "demo": "node scripts/demo.ts",
     "keeper": "node keeper/keeper.ts",
@@ -19,5 +19,6 @@
   "devDependencies": {
     "@types/node": "^26.6.12",
     "typescript": "^7.1.2"
-  }
+  },
+  "license": "MIT"
 }
