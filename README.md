@@ -103,6 +103,28 @@ cargo test            # 17 contract tests against Blend's real v2 wasm (needs Ru
 npm run typecheck
 ```
 
+### Playground (web UI)
+
+```sh
+npm run app           # http://localhost:8787
+```
+
+![Earn Guard playground after the keeper fired](docs/playground.png)
+
+The top panel reads the live mainnet pool. The bottom panel is your own
+testnet pool. Click *Use a burner key* (or connect Freighter on testnet)
+and go through the five steps: set up, get USDCx, deposit, arm, sign. Then
+push borrower demand to 85%, where the keeper holds, and to 92%, where your
+USDCx comes back.
+
+On first start the server deploys its own Blend stack and keeps the
+deployer, borrower and keeper keys in `.playground/state.json`. These are
+testnet keys, git-ignored. The server never sees your key: deposits,
+policies and exit orders are signed in the browser.
+
+The burner path is tested end to end in headless Chrome. The Freighter path
+uses the same code with Freighter's `signTransaction` and `signAuthEntry`.
+
 The demo creates its own friendbot accounts and needs no keys or config.
 It deploys a full Blend v2 stack from [vendor/blend-v2](vendor/blend-v2)
 (pool, backstop and pool factory byte-identical to mainnet v2.1), plus a
@@ -143,6 +165,7 @@ hashes: [deployments/testnet.json](deployments/testnet.json).
 | [keeper/keeper.ts](keeper/keeper.ts) | the keeper: `node keeper/keeper.ts <orders-dir>` |
 | [scripts/lib/stack.ts](scripts/lib/stack.ts) | deploying Blend v2 on testnet from the wasms |
 | [scripts/mainnet-snapshot.ts](scripts/mainnet-snapshot.ts) | the live mainnet check |
+| [app/server.ts](app/server.ts), [app/web/](app/web/) | the playground: keeper, faucet and stress controls, plus a browser UI that signs orders |
 
 ## Contract interface
 
@@ -197,6 +220,7 @@ returns `is_pool(Fixed v2.1) = true`. The guard is not deployed on mainnet.
 contracts/earn-guard   the guard (Soroban, soroban-sdk 25)
 contracts/demo-oracle  SEP-40 price feed for the testnet pool
 keeper/                exit orders and the keeper
+app/                   playground server and web UI
 scripts/               testnet deploy, demo, mainnet snapshot
 vendor/blend-v2        Blend's MIT-licensed v2 wasms, with hashes
 artifacts/             built guard and oracle wasms used by the scripts
