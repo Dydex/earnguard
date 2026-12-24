@@ -20,7 +20,7 @@ import { existsSync, mkdirSync, readFileSync, readdirSync, renameSync, writeFile
 import { extname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { Asset, Keypair, Operation, StrKey } from "@stellar/stellar-sdk";
-import { TESTNET, fund, invoke, read, send, server } from "../scripts/lib/net.ts";
+import { TESTNET, balance, fund, invoke, read, send, server } from "../scripts/lib/net.ts";
 import { attach, createUsers, deployStack, usd, type Deployment } from "../scripts/lib/stack.ts";
 import { mainnetSnapshot, type Snapshot } from "../scripts/lib/mainnet.ts";
 import { tryOrder, type TickResult } from "../keeper/keeper.ts";
@@ -201,9 +201,11 @@ async function faucet(address: string) {
     await fund(address);
     return { funded: true, paid: false, needTrustline: true };
   }
-  const lines = await fetch(`https://horizon-testnet.stellar.org/accounts/${address}`).then((r) => r.json());
-  const trusts = (lines.balances ?? []).some(
-    (b: any) => b.asset_code === "USDCx" && b.asset_issuer === state.d.deployer,
+  // The USDCx contract refuses a balance query for an account without a
+  // trustline, so this doubles as the trustline check (RPC only, no Horizon).
+  const trusts = await balance(state.d.assets.usdc, address, keeper.publicKey()).then(
+    () => true,
+    () => false,
   );
   if (!trusts) return { funded: false, paid: false, needTrustline: true };
   const sent = await serial(deployer, () =>
@@ -316,7 +318,9 @@ async function route(req: IncomingMessage, res: ServerResponse) {
 createServer((req, res) => {
   route(req, res).catch((e) => {
     const status = e instanceof HttpError ? e.status : 500;
-    json(res, status, { error: e instanceof Error ? e.message.split("\n")[0] : String(e) });
+    const message = e instanceof Error ? e.message.split("\n")[0] : String(e);
+    if (status === 500) console.error(`${req.method} ${req.url}: ${message}`);
+    json(res, status, { error: message });
   });
 }).listen(PORT, () => {
   console.log(`\nEarn Guard playground: http://localhost:${PORT}`);

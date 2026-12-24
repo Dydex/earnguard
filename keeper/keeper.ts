@@ -97,7 +97,12 @@ export async function tryOrder(keeper: Keypair, order: ExitOrder): Promise<TickR
     return { order, status: "exited", reason, hash: sent.hash, amountOut, feeCharged: sent.feeCharged };
   } catch (e) {
     const msg = e instanceof TxFailed ? e.message : String(e);
-    return { order, status: "tripped-but-failed", reason, error: explain(msg) };
+    // The pool can change between simulation and inclusion (a repayment
+    // lands first, someone else exits). Simulate again to say why; the guard
+    // re-checks on chain, so a stale "tripped" can never pay out.
+    const again = await server.simulateTransaction(tx).catch(() => null);
+    const why = again && rpc.Api.isSimulationError(again) ? explain(again.error) : explain(msg);
+    return { order, status: "tripped-but-failed", reason, error: `${why} (pool changed before the transaction landed)` };
   }
 }
 

@@ -127,11 +127,24 @@ export class Chain {
     const sent = await this.server.sendTransaction(signed);
     if (sent.status === "ERROR") throw new Error(`rejected: ${JSON.stringify(sent.errorResult)}`);
     const done = await this.server.pollTransaction(sent.hash, { attempts: 60, sleepStrategy: () => 1000 });
-    if (done.status !== rpc.Api.GetTransactionStatus.SUCCESS) throw new Error(`transaction ${done.status}`);
+    if (done.status !== rpc.Api.GetTransactionStatus.SUCCESS) {
+      throw new Error(`transaction ${done.status} ${sent.hash}: ${resultCode(done)}`);
+    }
     return { hash: sent.hash, returnValue: done.returnValue };
   }
 
+  /** Simulate, sign, send. If the transaction fails on chain after a clean
+   * simulation (the ledger moved in between), simulate and send once more. */
   async invoke(w: Wallet, contractId: string, spec: contract.Spec, method: string, args: Record<string, unknown>) {
+    try {
+      return await this.invokeOnce(w, contractId, spec, method, args);
+    } catch (e) {
+      if (!String((e as Error).message).startsWith("transaction FAILED")) throw e;
+      return this.invokeOnce(w, contractId, spec, method, args);
+    }
+  }
+
+  private async invokeOnce(w: Wallet, contractId: string, spec: contract.Spec, method: string, args: Record<string, unknown>) {
     const account = await this.server.getAccount(w.address);
     let tx = new TransactionBuilder(account, { fee: BASE_FEE, networkPassphrase: this.cfg.passphrase })
       .addOperation(Operation.invokeContractFunction({ contract: contractId, function: method, args: spec.funcArgsToScVals(method, args) }))
@@ -163,6 +176,15 @@ export class Chain {
     return spec.funcResToNative(method, sim.result!.retval) as T;
   }
 
+  async hasTrustline(token: string, who: string): Promise<boolean> {
+    const account = await this.server.getAccount(who);
+    const tx = new TransactionBuilder(account, { fee: BASE_FEE, networkPassphrase: this.cfg.passphrase })
+      .addOperation(Operation.invokeContractFunction({ contract: token, function: "balance", args: [Address.fromString(who).toScVal()] }))
+      .setTimeout(30)
+      .build();
+    return !rpc.Api.isSimulationError(await this.server.simulateTransaction(tx));
+  }
+
   async balance(token: string, who: string): Promise<bigint> {
     const account = await this.server.getAccount(who);
     const tx = new TransactionBuilder(account, { fee: BASE_FEE, networkPassphrase: this.cfg.passphrase })
@@ -172,6 +194,18 @@ export class Chain {
     const sim = await this.server.simulateTransaction(tx);
     if (rpc.Api.isSimulationError(sim)) return 0n;
     return scValToNative(sim.result!.retval as xdr.ScVal) as bigint;
+  }
+}
+
+/** The innermost result code of a failed transaction, e.g.
+ * "invokeHostFunctionResourceLimitExceeded". */
+export function resultCode(done: unknown): string {
+  const r: any = (done as any)?.resultXdr;
+  try {
+    const inner = r?.result?.results?.[0]?.tr ?? r?.result?.results?.[0];
+    return JSON.stringify(inner ?? r?.result ?? r, (_k, v) => (typeof v === "bigint" ? v.toString() : v)).slice(0, 300);
+  } catch {
+    return "unknown";
   }
 }
 

@@ -65,11 +65,9 @@ const pool = { id: cfg.contracts.pool, spec: poolSpec };
 let wallet: Wallet | null = null;
 let armedThreshold: number | undefined;
 
+/** The USDCx contract refuses a balance query without a trustline. */
 async function trusts(address: string) {
-  const r = await fetch(`https://horizon-testnet.stellar.org/accounts/${address}`);
-  if (!r.ok) return false;
-  const j = await r.json();
-  return (j.balances ?? []).some((b: any) => b.asset_code === cfg.usdcCode && b.asset_issuer === cfg.issuer);
+  return chain.hasTrustline(cfg.assets.usdc, address);
 }
 
 /** Blend positions map reserve index -> amount; the SDK decodes a Soroban
