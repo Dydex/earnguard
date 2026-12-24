@@ -1,0 +1,17 @@
+{
+  "name": "earnguard",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=22.18"
+  },
+  "scripts": {
+    "build:contracts": "cargo build --target wasm32v1-none --release",
+    "deploy:testnet": "node scripts/deploy-testnet.ts",
+    "demo": "node scripts/demo.ts",
+    "keeper": "node keeper/keeper.ts"
+  },
+  "dependencies": {
+    "@stellar/stellar-sdk": "^17.5.0"
+  }
+}
