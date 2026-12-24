@@ -9,9 +9,14 @@
     "build:contracts": "cargo build --target wasm32v1-none --release",
     "deploy:testnet": "node scripts/deploy-testnet.ts",
     "demo": "node scripts/demo.ts",
-    "keeper": "node keeper/keeper.ts"
+    "keeper": "node keeper/keeper.ts",
+    "typecheck": "tsc -p ."
   },
   "dependencies": {
     "@stellar/stellar-sdk": "^17.5.0"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.12",
+    "typescript": "^7.1.2"
   }
 }

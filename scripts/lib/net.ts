@@ -2,6 +2,7 @@
 // Arguments are encoded from each contract's own wasm spec, so call sites pass
 // plain JS objects and never hand-build ScVals.
 
+import { randomBytes } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { setDefaultAutoSelectFamilyAttemptTimeout } from "node:net";
 import {
@@ -71,6 +72,8 @@ export async function fund(kp: Keypair): Promise<void> {
 export interface Sent {
   hash: string;
   ledger: number;
+  /** Fee actually charged, in stroops (after the resource-fee refund). */
+  feeCharged: bigint;
   returnValue?: xdr.ScVal;
 }
 
@@ -131,6 +134,7 @@ export async function submit(tx: Transaction): Promise<Sent> {
   return {
     hash: res.hash,
     ledger: done.ledger,
+    feeCharged: BigInt((done.resultXdr as any).feeCharged ?? 0),
     returnValue: done.returnValue,
   };
 }
@@ -172,7 +176,7 @@ export async function deploy(
   source: Keypair,
   wasmPath: string,
   args: Record<string, unknown> | null,
-  salt: Buffer = Keypair.random().rawPublicKey(),
+  salt: Buffer = randomBytes(32),
 ): Promise<{ id: string; hash: string }> {
   const wasmHash = await upload(source, wasmPath);
   const spec = specOf(wasmPath);
@@ -203,12 +207,12 @@ export async function invoke<T = unknown>(
   c: Bound,
   method: string,
   args: Record<string, unknown> = {},
-): Promise<{ value: T; hash: string }> {
+): Promise<{ value: T; hash: string; feeCharged: bigint }> {
   const sent = await send(source, call(c, method, args));
   const value = sent.returnValue
     ? (c.spec.funcResToNative(method, sent.returnValue) as T)
     : (undefined as T);
-  return { value, hash: sent.hash };
+  return { value, hash: sent.hash, feeCharged: sent.feeCharged };
 }
 
 /** Read-only call through simulation. Any funded account works as source. */

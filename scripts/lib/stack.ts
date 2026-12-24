@@ -4,6 +4,7 @@
 // The backstop and the pool factory each need the other's address in their
 // constructor, so both addresses are computed from (deployer, salt) first.
 
+import { randomBytes } from "node:crypto";
 import { fileURLToPath } from "node:url";
 import { Address, Asset, Keypair, Operation, TransactionBuilder, BASE_FEE, xdr } from "@stellar/stellar-sdk";
 import {
@@ -151,8 +152,8 @@ export async function deployStack(log: (s: string) => void = console.log): Promi
   ).hash;
   log(`comet    ${comet.id}`);
 
-  const backstopSalt = Keypair.random().rawPublicKey();
-  const factorySalt = Keypair.random().rawPublicKey();
+  const backstopSalt = randomBytes(32);
+  const factorySalt = randomBytes(32);
   const backstopId = contractIdFor(me, backstopSalt);
   const factoryId = contractIdFor(me, factorySalt);
 
@@ -219,7 +220,7 @@ export async function deployStack(log: (s: string) => void = console.log): Promi
   const poolDeploy = await invoke<string>(deployer, factory, "deploy", {
     admin: me,
     name: "EarnGuardDemo",
-    salt: Buffer.from(Keypair.random().rawPublicKey()),
+    salt: randomBytes(32),
     oracle: oracle.id,
     backstop_take_rate: 1_000_000,
     max_positions: 4,
@@ -281,7 +282,7 @@ const sendOp = (source: Keypair, op: xdr.Operation) => send(source, op);
  */
 export async function createUsers(
   stack: Pick<Stack, "deployer" | "usdcAsset">,
-  users: { kp: Keypair; xlm: string; usdcx: string }[],
+  users: { kp: Keypair; xlm: string | null; usdcx: string }[],
 ): Promise<string> {
   const account = await server.getAccount(stack.deployer.publicKey());
   const b = new TransactionBuilder(account, {
@@ -289,7 +290,9 @@ export async function createUsers(
     networkPassphrase: TESTNET.passphrase,
   });
   for (const u of users) {
-    b.addOperation(Operation.createAccount({ destination: u.kp.publicKey(), startingBalance: u.xlm }));
+    if (u.xlm !== null) {
+      b.addOperation(Operation.createAccount({ destination: u.kp.publicKey(), startingBalance: u.xlm }));
+    }
     b.addOperation(Operation.changeTrust({ asset: stack.usdcAsset, source: u.kp.publicKey() }));
     if (u.usdcx !== "0") {
       b.addOperation(
