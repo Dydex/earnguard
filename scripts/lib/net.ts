@@ -1,0 +1,270 @@
+// Thin Soroban RPC helpers for the deploy script, the demo and the keeper.
+// Arguments are encoded from each contract's own wasm spec, so call sites pass
+// plain JS objects and never hand-build ScVals.
+
+import { readFileSync } from "node:fs";
+import { setDefaultAutoSelectFamilyAttemptTimeout } from "node:net";
+import {
+  Address,
+  BASE_FEE,
+  Keypair,
+  Networks,
+  Operation,
+  StrKey,
+  TransactionBuilder,
+  contract,
+  hash,
+  rpc,
+  scValToNative,
+  xdr,
+  type Transaction,
+} from "@stellar/stellar-sdk";
+
+// Node gives each address family 250 ms before trying the next; slow links
+// then fail to reach the RPC at all while curl succeeds.
+setDefaultAutoSelectFamilyAttemptTimeout(3000);
+
+export const TESTNET = {
+  rpcUrl: process.env.RPC_URL ?? "https://soroban-testnet.stellar.org",
+  passphrase: Networks.TESTNET,
+  friendbot: "https://friendbot.stellar.org",
+  explorer: "https://stellar.expert/explorer/testnet",
+};
+
+export const server = new rpc.Server(TESTNET.rpcUrl);
+
+// ---------------------------------------------------------------- specs
+
+const specCache = new Map<string, contract.Spec>();
+
+/** Load a contract spec from a wasm file on disk. */
+export function specOf(wasmPath: string): contract.Spec {
+  let s = specCache.get(wasmPath);
+  if (!s) {
+    s = contract.Spec.fromWasm(readFileSync(wasmPath));
+    specCache.set(wasmPath, s);
+  }
+  return s;
+}
+
+/** A contract on chain plus the spec used to talk to it. */
+export interface Bound {
+  id: string;
+  spec: contract.Spec;
+}
+
+export function bind(id: string, wasmPath: string): Bound {
+  return { id, spec: specOf(wasmPath) };
+}
+
+// ---------------------------------------------------------------- accounts
+
+export async function fund(kp: Keypair): Promise<void> {
+  const r = await fetch(`${TESTNET.friendbot}/?addr=${kp.publicKey()}`);
+  if (!r.ok && r.status !== 400) {
+    throw new Error(`friendbot ${r.status}: ${await r.text()}`);
+  }
+}
+
+// ---------------------------------------------------------------- sending
+
+export interface Sent {
+  hash: string;
+  ledger: number;
+  returnValue?: xdr.ScVal;
+}
+
+export class TxFailed extends Error {
+  detail: unknown;
+  constructor(message: string, detail?: unknown) {
+    super(message);
+    this.detail = detail;
+  }
+}
+
+/**
+ * Build, simulate, sign and submit one transaction. `auth` lets a caller
+ * attach pre-signed authorization entries (the keeper does); otherwise the
+ * simulation's entries are used, which for these scripts are always
+ * source-account credentials.
+ */
+export async function send(
+  source: Keypair,
+  op: xdr.Operation,
+  opts: { extraSigners?: Keypair[] } = {},
+): Promise<Sent> {
+  const account = await server.getAccount(source.publicKey());
+  let tx: Transaction = new TransactionBuilder(account, {
+    fee: (Number(BASE_FEE) * 100).toString(),
+    networkPassphrase: TESTNET.passphrase,
+  })
+    .addOperation(op)
+    .setTimeout(120)
+    .build();
+
+  const isSoroban = ["invokeHostFunction", "extendFootprintTtl", "restoreFootprint"].includes(
+    (op as any).body.type,
+  );
+  if (isSoroban) {
+    const sim = await server.simulateTransaction(tx);
+    if (rpc.Api.isSimulationError(sim)) {
+      throw new TxFailed(`simulation failed: ${sim.error}`, sim);
+    }
+    tx = rpc.assembleTransaction(tx, sim).build();
+  }
+  tx.sign(source, ...(opts.extraSigners ?? []));
+  return submit(tx);
+}
+
+export async function submit(tx: Transaction): Promise<Sent> {
+  const res = await server.sendTransaction(tx);
+  if (res.status === "ERROR") {
+    throw new TxFailed(`send failed: ${JSON.stringify(res.errorResult)}`, res);
+  }
+  const done = await server.pollTransaction(res.hash, {
+    attempts: 60,
+    sleepStrategy: () => 1000,
+  });
+  if (done.status !== rpc.Api.GetTransactionStatus.SUCCESS) {
+    throw new TxFailed(`tx ${res.hash} ${done.status}`, done);
+  }
+  return {
+    hash: res.hash,
+    ledger: done.ledger,
+    returnValue: done.returnValue,
+  };
+}
+
+// ---------------------------------------------------------------- contracts
+
+export async function upload(source: Keypair, wasmPath: string): Promise<string> {
+  const wasm = readFileSync(wasmPath);
+  const wasmHash = Buffer.from(hash(wasm)).toString("hex");
+  // Re-uploading an existing blob is harmless but costs fees; skip it.
+  const existing = await server
+    .getLedgerEntries(
+      xdr.LedgerKey.contractCode(new xdr.LedgerKeyContractCode({ hash: Buffer.from(wasmHash, "hex") })),
+    )
+    .catch(() => null);
+  if (!existing?.entries.length) {
+    await send(source, Operation.uploadContractWasm({ wasm }));
+  }
+  return wasmHash;
+}
+
+/** The address a deployer + salt pair will produce, before deploying. */
+export function contractIdFor(deployer: string, salt: Buffer): string {
+  const preimage = xdr.HashIdPreimage.envelopeTypeContractId(
+    new xdr.HashIdPreimageContractId({
+      networkId: Buffer.from(hash(Buffer.from(TESTNET.passphrase))),
+      contractIdPreimage: xdr.ContractIdPreimage.contractIdPreimageFromAddress(
+        new xdr.ContractIdPreimageFromAddress({
+          address: Address.fromString(deployer).toScAddress(),
+          salt,
+        }),
+      ),
+    }),
+  );
+  return StrKey.encodeContract(Buffer.from(hash(Buffer.from(preimage.toXDR()))));
+}
+
+export async function deploy(
+  source: Keypair,
+  wasmPath: string,
+  args: Record<string, unknown> | null,
+  salt: Buffer = Keypair.random().rawPublicKey(),
+): Promise<{ id: string; hash: string }> {
+  const wasmHash = await upload(source, wasmPath);
+  const spec = specOf(wasmPath);
+  const constructorArgs = args ? spec.funcArgsToScVals("__constructor", args) : [];
+  const sent = await send(
+    source,
+    Operation.createCustomContract({
+      address: Address.fromString(source.publicKey()),
+      wasmHash: Buffer.from(wasmHash, "hex"),
+      salt,
+      constructorArgs,
+    }),
+  );
+  return { id: contractIdFor(source.publicKey(), salt), hash: sent.hash };
+}
+
+export function call(c: Bound, method: string, args: Record<string, unknown> = {}): xdr.Operation {
+  return Operation.invokeContractFunction({
+    contract: c.id,
+    function: method,
+    args: c.spec.funcArgsToScVals(method, args),
+  });
+}
+
+/** Invoke and wait; returns the decoded return value and the tx hash. */
+export async function invoke<T = unknown>(
+  source: Keypair,
+  c: Bound,
+  method: string,
+  args: Record<string, unknown> = {},
+): Promise<{ value: T; hash: string }> {
+  const sent = await send(source, call(c, method, args));
+  const value = sent.returnValue
+    ? (c.spec.funcResToNative(method, sent.returnValue) as T)
+    : (undefined as T);
+  return { value, hash: sent.hash };
+}
+
+/** Read-only call through simulation. Any funded account works as source. */
+export async function read<T = unknown>(
+  c: Bound,
+  method: string,
+  args: Record<string, unknown> = {},
+  sourceAccount: string,
+): Promise<T> {
+  const account = await server.getAccount(sourceAccount);
+  const tx = new TransactionBuilder(account, {
+    fee: BASE_FEE,
+    networkPassphrase: TESTNET.passphrase,
+  })
+    .addOperation(call(c, method, args))
+    .setTimeout(30)
+    .build();
+  const sim = await server.simulateTransaction(tx);
+  if (rpc.Api.isSimulationError(sim)) {
+    throw new TxFailed(`read ${method} failed: ${sim.error}`, sim);
+  }
+  return c.spec.funcResToNative(method, sim.result!.retval) as T;
+}
+
+/** Token balance through the SAC, without a spec file. */
+export async function balance(token: string, who: string, sourceAccount: string): Promise<bigint> {
+  const account = await server.getAccount(sourceAccount);
+  const tx = new TransactionBuilder(account, {
+    fee: BASE_FEE,
+    networkPassphrase: TESTNET.passphrase,
+  })
+    .addOperation(
+      Operation.invokeContractFunction({
+        contract: token,
+        function: "balance",
+        args: [Address.fromString(who).toScVal()],
+      }),
+    )
+    .setTimeout(30)
+    .build();
+  const sim = await server.simulateTransaction(tx);
+  if (rpc.Api.isSimulationError(sim)) throw new TxFailed(sim.error, sim);
+  return scValToNative(sim.result!.retval) as bigint;
+}
+
+/** The network's maximum entry TTL, which bounds how far ahead a signed
+ * authorization entry may expire. */
+export async function maxEntryTtl(): Promise<number> {
+  const key = xdr.LedgerKey.configSetting(
+    new xdr.LedgerKeyConfigSetting({
+      configSettingId: xdr.ConfigSettingId.configSettingStateArchival,
+    }),
+  );
+  const res = await server.getLedgerEntries(key);
+  // stellar-sdk 17 decodes XDR into plain fields.
+  return (res.entries[0].val as any).configSetting.stateArchivalSettings.maxEntryTtl;
+}
+
+export const tx = (h: string) => `${TESTNET.explorer}/tx/${h}`;
