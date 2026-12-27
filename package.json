@@ -13,7 +13,8 @@
     "typecheck": "tsc -p .",
     "snapshot": "node scripts/mainnet-snapshot.ts",
     "app:build": "vite build --config app/vite.config.ts",
-    "app": "npm run app:build && node app/server.ts"
+    "app": "npm run app:build && node app/server.ts",
+    "vercel-build": "node scripts/build-vercel.ts"
   },
   "dependencies": {
     "@stellar/freighter-api": "^6.0.2",
@@ -22,7 +23,8 @@
   "devDependencies": {
     "@types/node": "^26.6.12",
     "typescript": "^7.1.2",
-    "vite": "^8.4.6"
+    "vite": "^8.4.6",
+    "rolldown": "^1.6.0"
   },
   "license": "MIT"
 }

@@ -8,3 +8,4 @@ dist/
 demo-out/
 .playground/
 app/dist/
+.vercel/
