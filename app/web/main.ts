@@ -26,6 +26,50 @@ function stats(el: HTMLElement, rows: [string, string][]) {
   el.innerHTML = rows.map(([k, v]) => `<div><dt>${k}</dt><dd>${v}</dd></div>`).join("");
 }
 
+// ---------------------------------------------------------------- keeper
+//
+// The signed exit order stays in this browser. While the page is open it
+// posts the order to /api/keeper every few seconds; the server's keeper
+// account submits the exit if the guard says the pool has tripped. Closing
+// the tab stops this; `npm run keeper` runs the same loop headless.
+
+interface LogLine {
+  at: string;
+  text: string;
+  hash?: string;
+}
+const orderKey = (user: string) => `earnguard.order.${user}.${cfg.contracts.guard}`;
+const logKey = (user: string) => `earnguard.log.${user}.${cfg.contracts.guard}`;
+const loadOrder = (user: string) => {
+  const s = localStorage.getItem(orderKey(user));
+  return s && s.startsWith("{") ? JSON.parse(s) : null;
+};
+const loadLog = (user: string): LogLine[] => JSON.parse(localStorage.getItem(logKey(user)) ?? "[]");
+function note(user: string, text: string, hash?: string) {
+  const log = loadLog(user);
+  if (log.at(-1)?.text === text && !hash) return;
+  log.push({ at: new Date().toISOString(), text, hash });
+  localStorage.setItem(logKey(user), JSON.stringify(log.slice(-30)));
+}
+
+let keeping = false;
+async function keeperTick() {
+  if (!wallet || keeping) return;
+  const user = wallet.address;
+  const order = loadOrder(user);
+  if (!order) return;
+  keeping = true;
+  try {
+    const r = await api("/api/keeper", { order });
+    note(user, r.text, r.hash);
+    if (r.done) localStorage.removeItem(orderKey(user));
+  } catch (e) {
+    note(user, `keeper error: ${(e as Error).message}`);
+  } finally {
+    keeping = false;
+  }
+}
+
 function setStatus(text: string, kind: "info" | "error" | "ok" = "info") {
   const el = $("#status");
   el.textContent = text;
@@ -99,7 +143,7 @@ async function me(): Promise<Me | null> {
     chain.view<any>(pool.id, poolSpec, "get_positions", { address: wallet.address }, wallet.address).catch(() => null),
     chain.view<any>(guard.id, guardSpec, "policy", { user: wallet.address, pool: pool.id }, wallet.address).catch(() => null),
   ]);
-  const orderSent = localStorage.getItem(`earnguard.order.${wallet.address}.${cfg.contracts.guard}`) === "1" && !!policy;
+  const orderSent = !!loadOrder(wallet.address) && !!policy;
   return { exists, trusts: t, usdc, collateral: collateralOf(positions), policy: policy ?? null, orderSent };
 }
 
@@ -138,8 +182,8 @@ async function refresh() {
       ["borrowed", `${usd(p.borrowed)} USDCx`],
       ["free", `${usd(BigInt(p.supplied) - BigInt(p.borrowed))} USDCx`],
     ]);
-    const k = await api("/api/keeper");
-    const mine = wallet ? k.log.filter((l: any) => l.user === wallet!.address) : k.log;
+    await keeperTick();
+    const mine = wallet ? loadLog(wallet.address) : [];
     $("#keeper-log").innerHTML =
       mine
         .slice(-8)
@@ -238,7 +282,7 @@ stepButton("arm").onclick = () =>
       pool: pool.id,
       policy: { asset: cfg.assets.usdc, max_util_bps: util, max_q4w_bps: q4w, exit_on_ice: $<HTMLInputElement>("#t-ice").checked },
     });
-    localStorage.removeItem(`earnguard.order.${w.address}.${cfg.contracts.guard}`);
+    localStorage.removeItem(orderKey(w.address));
     return r.hash;
   });
 
@@ -257,8 +301,8 @@ stepButton("sign").onclick = () =>
       networkPassphrase: cfg.passphrase,
       signer: async (preimage) => ({ signature: await w.signAuth(preimage.toXDR("base64")), publicKey: w.address }),
     });
-    await api("/api/orders", { order });
-    localStorage.setItem(`earnguard.order.${w.address}.${cfg.contracts.guard}`, "1");
+    localStorage.setItem(orderKey(w.address), JSON.stringify(order));
+    note(w.address, "signed an exit order; this page hands it to the keeper every few seconds");
   });
 
 document.querySelectorAll<HTMLButtonElement>(".stress button").forEach((b) => {
