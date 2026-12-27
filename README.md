@@ -103,28 +103,6 @@ cargo test            # 17 contract tests against Blend's real v2 wasm (needs Ru
 npm run typecheck
 ```
 
-### Playground (web UI)
-
-```sh
-npm run app           # http://localhost:8787
-```
-
-![Earn Guard playground after the keeper fired](docs/playground.png)
-
-The top panel reads the live mainnet pool. The bottom panel is your own
-testnet pool. Click *Use a burner key* (or connect Freighter on testnet)
-and go through the five steps: set up, get USDCx, deposit, arm, sign. Then
-push borrower demand to 85%, where the keeper holds, and to 92%, where your
-USDCx comes back.
-
-On first start the server deploys its own Blend stack and keeps the
-deployer, borrower and keeper keys in `.playground/state.json`. These are
-testnet keys, git-ignored. The server never sees your key: deposits,
-policies and exit orders are signed in the browser.
-
-The burner path is tested end to end in headless Chrome. The Freighter path
-uses the same code with Freighter's `signTransaction` and `signAuthEntry`.
-
 The demo creates its own friendbot accounts and needs no keys or config.
 It deploys a full Blend v2 stack from [vendor/blend-v2](vendor/blend-v2)
 (pool, backstop and pool factory byte-identical to mainnet v2.1), plus a
@@ -140,6 +118,50 @@ demo price feed and Earn Guard. Then:
 5. Bob's withdrawal is refused by Blend with `InvalidUtilRate` (1207). His
    money is stuck.
 6. Alice re-arms. Her old order is still dead because its nonce is spent.
+
+### Playground (web UI)
+
+```sh
+npm run app           # http://localhost:8787
+```
+
+![Earn Guard playground after the keeper fired](docs/playground.png)
+
+The top panel reads the live mainnet pool. The bottom panel is a testnet
+pool running the same Blend contract bytes. Click *Use a burner key* (or
+connect Freighter on testnet) and go through the five steps: set up, get
+USDCx, deposit, arm, sign. Then push borrower demand to 85%, where the
+keeper holds, and to 92%, where your USDCx comes back.
+
+Your browser keeps the signed exit order and posts it to `/api/keeper`
+every few seconds while the page is open. The server's keeper account
+submits it once the guard says the pool has tripped. The server never sees
+your key: deposits, policies and exit orders are signed in the browser.
+`npm run keeper` runs the same loop headless over a folder of orders.
+
+On first start the local server deploys its own Blend stack and keeps the
+deployer, borrower and keeper keys in `.playground/state.json`. These are
+testnet keys, git-ignored.
+
+The burner path is tested end to end in headless Chrome. The Freighter path
+uses the same code with Freighter's `signTransaction` and `signAuthEntry`.
+
+#### Hosting it on Vercel
+
+The API is one stateless function ([app/core.ts](app/core.ts), entry
+[app/vercel.ts](app/vercel.ts)). `npm run vercel-build` writes Vercel's
+Build Output (`.vercel/output`): the web UI as static files and the API
+bundled into one Node function. It reads the deployment's public addresses
+from [deployments/playground.json](deployments/playground.json) and three
+testnet keys from environment variables:
+
+| variable | role |
+|---|---|
+| `EG_DEPLOYER_SECRET` | issuer of the demo USDCx and COLLx, pays the faucet |
+| `EG_BORROWER_SECRET` | the borrower the stress buttons move |
+| `EG_KEEPER_SECRET` | pays the fee for each exit it submits |
+
+The pool is shared, so visitors see each other's stress moves.
 
 ### Reference run (testnet, 2026-12-24)
 
@@ -220,11 +242,11 @@ returns `is_pool(Fixed v2.1) = true`. The guard is not deployed on mainnet.
 contracts/earn-guard   the guard (Soroban, soroban-sdk 25)
 contracts/demo-oracle  SEP-40 price feed for the testnet pool
 keeper/                exit orders and the keeper
-app/                   playground server and web UI
+app/                   playground API (core.ts), local server, Vercel entry, web UI
 scripts/               testnet deploy, demo, mainnet snapshot
 vendor/blend-v2        Blend's MIT-licensed v2 wasms, with hashes
 artifacts/             built guard and oracle wasms used by the scripts
-deployments/           the reference testnet run
+deployments/           the reference testnet run and the playground deployment
 ```
 
 Rebuild the wasms with `npm run build:contracts`, which runs cargo and copies
