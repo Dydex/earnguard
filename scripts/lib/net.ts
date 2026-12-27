@@ -62,6 +62,22 @@ export function bind(id: string, wasmPath: string): Bound {
 
 /** Fund a testnet account through friendbot. Friendbot can take 5-10 s and
  * occasionally drops connections, so try a few times. */
+/**
+ * Load an account that is known to exist. The public testnet RPC sits behind
+ * a load balancer and a lagging node now and then answers "Account not found"
+ * or drops the connection, so retry a few times before giving up.
+ */
+export async function loadAccount(id: string) {
+  for (let i = 0; ; i++) {
+    try {
+      return await server.getAccount(id);
+    } catch (e) {
+      if (i >= 3 || !/Account not found|fetch failed|ECONNRESET|ETIMEDOUT/i.test(String((e as Error)?.message ?? e))) throw e;
+      await new Promise((r) => setTimeout(r, 500 * (i + 1)));
+    }
+  }
+}
+
 export async function fund(who: Keypair | string): Promise<void> {
   const addr = typeof who === "string" ? who : who.publicKey();
   let last: unknown;
@@ -108,7 +124,7 @@ export async function send(
   op: xdr.Operation,
   opts: { extraSigners?: Keypair[] } = {},
 ): Promise<Sent> {
-  const account = await server.getAccount(source.publicKey());
+  const account = await loadAccount(source.publicKey());
   let tx: Transaction = new TransactionBuilder(account, {
     fee: (Number(BASE_FEE) * 100).toString(),
     networkPassphrase: TESTNET.passphrase,
@@ -234,7 +250,7 @@ export async function read<T = unknown>(
   args: Record<string, unknown> = {},
   sourceAccount: string,
 ): Promise<T> {
-  const account = await server.getAccount(sourceAccount);
+  const account = await loadAccount(sourceAccount);
   const tx = new TransactionBuilder(account, {
     fee: BASE_FEE,
     networkPassphrase: TESTNET.passphrase,
@@ -251,7 +267,7 @@ export async function read<T = unknown>(
 
 /** Token balance through the SAC, without a spec file. */
 export async function balance(token: string, who: string, sourceAccount: string): Promise<bigint> {
-  const account = await server.getAccount(sourceAccount);
+  const account = await loadAccount(sourceAccount);
   const tx = new TransactionBuilder(account, {
     fee: BASE_FEE,
     networkPassphrase: TESTNET.passphrase,

@@ -14,7 +14,7 @@
 import { readdirSync, readFileSync, renameSync, mkdirSync } from "node:fs";
 import { join } from "node:path";
 import { Keypair, Operation, TransactionBuilder, BASE_FEE, rpc } from "@stellar/stellar-sdk";
-import { TESTNET, bind, fund, read, server, submit, TxFailed, type Bound } from "../scripts/lib/net.ts";
+import { TESTNET, bind, fund, loadAccount, read, server, submit, TxFailed, type Bound } from "../scripts/lib/net.ts";
 import { WASM } from "../scripts/lib/stack.ts";
 import { entryOf, exitArgs, type ExitOrder } from "./order.ts";
 
@@ -70,7 +70,7 @@ export async function tryOrder(keeper: Keypair, order: ExitOrder): Promise<TickR
   }
   if (reason === "Calm") return { order, status: "calm" };
 
-  const account = await server.getAccount(keeper.publicKey());
+  const account = await loadAccount(keeper.publicKey());
   let tx = new TransactionBuilder(account, {
     fee: (Number(BASE_FEE) * 100).toString(),
     networkPassphrase: TESTNET.passphrase,
