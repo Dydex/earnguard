@@ -214,11 +214,11 @@ function renderProof() {
       a: `<a href="${REPO}/killtests/refused-withdrawals/RESULT.md" target="_blank" rel="noopener">criterion and result ↗</a>`,
     },
     {
-      k: "Cost to you",
-      v: `${fact("demo.arm_fee_xlm")} XLM`,
-      cls: "",
-      p: `One fee, to arm. The exit itself cost ${fact("demo.exit_fee_xlm")} XLM, paid by the keeper.`,
-      a: txLink("demo.tx.arm_alice"),
+      k: "Mainnet, 22 February 2026",
+      v: `${fact("yieldblox.minutes_line_to_99")} minutes`,
+      cls: "safe",
+      p: `YieldBlox's USDC reserve crossed 90% with $${Number(fact("yieldblox.cross_free")).toLocaleString("en-US")} free. A 90% guard had that long before it fell to $${fact("yieldblox.lowest_free")} behind $${(Number(fact("yieldblox.lowest_free_supplied")) / 1e6).toFixed(2)}M of deposits.`,
+      a: `<a href="${REPO}/analysis/exposure/yieldblox/RESULT.md" target="_blank" rel="noopener">ledger-by-ledger timeline ↗</a>`,
     },
   ];
   $("#proof-grid").innerHTML = cards
