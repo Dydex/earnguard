@@ -3,6 +3,8 @@ pool submit() calls and for failed transactions carrying Error(Contract, #1207).
 
 usage: scan.py <window-name> <date YYYY-MM-DD> <first> <last> [workers]
 
+Set SCAN_OUT to write somewhere other than this folder's results/.
+
 Writes results/<window>.jsonl (one line per submit call or 1207 failure) and
 results/<window>.done.json (ledgers scanned, ledgers missing). Resumable: a
 ledger already listed in results/<window>.ledgers is skipped.
@@ -81,7 +83,7 @@ def scan(date, seq):
 def main():
     name, date, a, b = sys.argv[1], sys.argv[2], int(sys.argv[3]), int(sys.argv[4])
     workers = int(sys.argv[5]) if len(sys.argv) > 5 else 24
-    res = os.path.join(HERE, "results")
+    res = os.environ.get("SCAN_OUT") or os.path.join(HERE, "results")
     os.makedirs(res, exist_ok=True)
     done_path = os.path.join(res, f"{name}.ledgers")
     done = set(int(x) for x in open(done_path).read().split()) if os.path.exists(done_path) else set()
