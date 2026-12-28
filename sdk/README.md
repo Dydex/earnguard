@@ -39,4 +39,4 @@ re-reads the pool in the same transaction and refuses unless the user's own
 thresholds are crossed. The money can only go to the user.
 
 `scripts/canary.ts` uses this SDK end to end against the live playground
-(a two-rung ladder); the `canary` workflow is scheduled twice an hour.
+(a two-rung ladder); the `canary` workflow runs it from GitHub Actions.

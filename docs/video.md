@@ -40,6 +40,6 @@ addresses of real parties (the testnet burner is fine).
 | 1:05–1:40 | **close the tab**; in a second window with no wallet press 92%; reopen the page: 0.00 in the pool, 100.00 in the wallet, the keeper log | "Now I close the page. Somewhere else, borrowers take the pool to 92%. When I come back, the deposit is already in my wallet." | "tab closed", then the exit transaction link |
 | 1:40–1:50 | *Run every attack* | "And if the keeper is dishonest? With my real signed order it can't take the money, change the amount or use it twice." | `attacks.refused` of `attacks.total` |
 | 1:50–2:05 | explorer: the exit transaction, then the twin's refused transaction | "In our recorded run, the depositor who did nothing signed the same withdrawal at the same moment. It landed second and Blend refused it." | `demo.bob_refusal_code`, both tx links |
-| 2:05–2:25 | README prior-art table | "Blend tools on Stellar so far send alerts. Earn Guard acts, for depositors, with nobody awake." | – |
+| 2:05–2:25 | README prior-art table | "Older Blend tools send alerts. Earn Guard acts, with nobody awake, and your money never leaves your own Blend position until it does." | – |
 | 2:25–2:45 | security-reviews.md attack table | "Keepers can't change the amount, the recipient or the moment, and an order works once. The tests prove each of those on Blend's real contracts." | `tests.passed` |
 | 2:45–3:00 | README first screen | "It's testnet only, no outside users yet, and our mainnet kill test found no refusal so far. Links are below." | `killtest.verdict`, live URL |

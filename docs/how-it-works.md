@@ -247,8 +247,9 @@ the output into `artifacts/`.
 
 ## Prior art
 
-Scoped to work published before the hackathon window opened (2026-12-14).
-Search method: GitHub repository and code search for Blend with alert,
+### Before the hackathon
+
+Work published before the window opened (2026-12-14). Search method: GitHub repository and code search for Blend with alert,
 withdraw, stop-loss, auto-exit and keeper, plus the Stellar community
 directories, on 2026-12-23 and again on 2026-12-27.
 
@@ -258,11 +259,34 @@ directories, on 2026-12-23 and again on 2026-12-27.
 | [alinobrasil/blend_alerts](https://github.com/alinobrasil/blend_alerts) (created 2023-10-09) | Telegram alerts for Blend positions | same: an alert, not an exit |
 | Varial Earn's own withdraw flow ([`useSubmitEarnWithdraw.tsx`](https://github.com/stellar/freighter/blob/5a67fd84b55d79dbef43d8d4649eca59b5a9fd0a/extension/src/popup/components/earn/EarnWithdrawSubmit/hooks/useSubmitEarnWithdraw.tsx)) | the depositor withdraws by hand and is told when Blend refuses with 1207 | the status quo Earn Guard improves on: the exit is signed in advance and fires on its own |
 
-Entries in this same hackathon work on neighbouring problems, all
-borrower- or pool-side: SohamJuneja/parachute (created 2026-12-17) and
-DarkFlamerDev/liqward (2026-12-25) protect borrowers from liquidation, and
-Dakshhhhh-ops/firebreak (2026-12-15) lets anyone pause borrowing on a bad
-oracle price. We found no depositor-side exit, inside the window or before it.
+### In this hackathon
+
+Until 28 December this page said we had found no other depositor-side exit.
+That was wrong: we had missed two entries, both named Postern. This is how we
+read their public repos that day.
+
+| | Earn Guard | [ROHANROOSWELT/Postern](https://github.com/ROHANROOSWELT/Postern) | [UEddy/Postern](https://github.com/UEddy/Postern) |
+|---|---|---|---|
+| Repo created | 2026-12-24 | 2026-12-24 | 2026-12-19 |
+| Where the money sits | your own Blend position | your own position | a Postern vault you deposit into |
+| What you sign | one order per exit | one exit | a deposit into the vault |
+| What sets it off | lent-out share, backstop queue or pool on ice, whichever comes first; the contract re-reads them | the relayer's timing, with an optional "cash below" condition | 27 on-chain rules, including oracle jumps and code or admin changes |
+| Partial exits | a ladder of orders | – | staged exits |
+| Minimum payout | **no** | yes | – |
+| Pins the pool's code | **no** | yes | watches for changes |
+| Pays the keeper | no, the keeper pays the fee | optional tip | held bounty |
+| Protocols | Blend v2 | Blend, and SEP-56 vaults | Blend, Upshift, DeFindex, Aquarius, Soroswap |
+
+"–" means we did not see it, not that we know it is missing. If you want one
+vault watching many protocols, UEddy's covers far more than ours. If you want a
+floor under the payout, ROHANROOSWELT's has one and ours does not. Ours is for
+someone who wants to leave their money where it is in Blend, pick the line
+themselves, and close the tab.
+
+Other entries work on neighbouring problems: SohamJuneja/parachute (created
+2026-12-17) and DarkFlamerDev/liqward (2026-12-25) protect borrowers from
+liquidation, and Dakshhhhh-ops/firebreak (2026-12-15) lets anyone pause
+borrowing on a bad oracle price.
 
 ## The open problem this answers
 
@@ -271,4 +295,4 @@ the moment a depositor asks too late:
 [`blendWithdraw.ts`, lines 12–13](https://github.com/stellar/freighter/blob/5a67fd84b55d79dbef43d8d4649eca59b5a9fd0a/extension/src/popup/helpers/blendWithdraw.ts#L12-L13)
 (commit of 2026-12-22) defines `BLEND_ERROR_INVALID_UTIL_RATE = 1207`, "the
 withdrawal would push utilization past the cap". The wallet can only report
-that error after the fact. Nothing on Stellar acts before it.
+that error after the fact. An exit signed in advance acts before it.
