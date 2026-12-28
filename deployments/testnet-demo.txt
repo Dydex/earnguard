@@ -1,41 +1,50 @@
+
 1. Deploy Blend v2 + Earn Guard on testnet
-  assets   USDCx CDJDCX4QICHUXLTLICLSWG7T4AJBY7NCGKLKBXLQDUQRQGTO5COKYNEE
-         BLNDx CDXVV5ZQ53SPP34C5O5QCZPQZKT3EMNDVWVTRWY2CTIYPKPP6VUO7DBO
-  comet    CCFZRRI3NXUZJGPSWBVB5BQNFKXB7XVHKT67JTSVRHHSZ2QLMDPLSKO2
-  emitter  CAVFBZ5TBF2QD3C34CBDIIZYWE6DJA3ZEKGUFAFUF42I2HBEFWWVHXZI
-  backstop CDPT2T3V4VHOQ6AFCVZEETOEX4FRA2KT6DG5V5BJESCFQ26F2HDAQPF6
-  factory  CDCOX3HEMZSZQLJJHE4KK6S3U7IWYDQY3OLX7VAJGBHFTFJFZSADHTGM
-  oracle   CDRHVOVEKGTV3BWE5MMBLF6FRIFTXU4BLF4N5FNYHIMO533YJHJGT7FI (demo feed: USDCx $1.00, XLM $0.25)
-  pool     CC5T2OCH4CLCMNZNI7FAKFYAXK4R7LG2AUERYKWB6VPS2NUGM7F7U5AM
-  guard    CA3CZJX4OSTTDB2LY6WNM2TZLBH5XTH4C2PPIKTOOANAYHSPGMTU56CO
+  assets   USDCx CBQRRFNCE4ZW7LXYN5VJ6VWRB7XSVL4EULOKXBNZ5SCK6TB5HCA7EUVR
+         BLNDx CABQZ4P3C5KIMRJJRKIB6UICXBWWJNRLHWV4274HN3L7NI3WHU2UR4P4
+  comet    CA5VQFXOWVFRPGWXNYNZRWRIKGPRXYRVYTRRAXWF2YN6NOGAK65G63TX
+  emitter  CDDJZHC4CCMX6NK4WGLXNEKSCGXMDNNZRGOY25N3JKZ7K4YN4IOIXCH6
+  backstop CASOAWICFC77GZLHQV6JVJMT24NCAA5QD4VXE5MFCMB52MO35KAT36DK
+  factory  CB5SFDGNVA6TCMG7HRWZAKXQV2BAM2PR3LOUHTPCHORVL433BTRHRLVY
+  oracle   CBXJX2JLBN6WM2AZEBZ6ZQMRA3UEC4MLRZVRMBMZ77PJNLTNHQTMZYGX (demo feed: USDCx $1.00, XLM $0.25)
+  pool     CBEQLIGPNRFCDVPTG32JWY4XZ3E4YG46DPEJPH5DGREELFUNYPQBOS2V
+  guard    CCLTEJO6ZR4JSYOJB664EBKO3ZAHMHER2UGWHTWHNXHEJZQRFAQ63TRZ
+
 2. Create depositors and a borrower
-  alice GDYUWFZBHRS7YLBOMPPTAG26TQMHV7FGUN5ZK2CWVSN74ZHTKQVBINZB
-  bob   GCPOQZV66LEPKA3YNLHQHACOUKA5DVP7JED4FEE5XFMUGY2EJP3H2DPF
-  keeper GCU7PGUS6FQUX6SOU2C3KISUHXT4ZUQI36UBE3I3JNWIJSY2CJESTSDB
+  alice GD3JS26LFJOTGYL7NF6PN5LSO3Q3LO7UJSDWPBIIGQDQVWTUJG6D3F5V
+  bob   GAJFVDCZDATJW2SKCX74LYB7NBDJO3CUK6DRCYX6JR6OFJV4AS7JKBRF
+  keeper GA2QLMWYMXDYVRLPXCXFH4VJ36Z772DC7LTG3ES3SYRKTZEJ4OVMPXJL
+
 3. Deposits: Alice and Bob 50 USDCx each as collateral (Varial Earn style), a lender 900
   pool: utilization 0.00%, backstop queued 0.00%, status 1
+
 4. Alice arms Earn Guard: exit at 90% utilization, 30% backstop queue, or on-ice
-  armed, fee 0.1390 XLM
-  https://stellar.expert/explorer/testnet/tx/5c8d0f8066785e2350357c8ed188fedf24d4d222270dc210e42f9eb4a8fd8115
+  armed, fee 51.6242 XLM
+  https://stellar.expert/explorer/testnet/tx/9b856ec735c8bdb22fd200e4a71285bac69d2bb6bf01406265fdf248573ee264
   Alice signed one exit order offline and handed it to the keeper (demo-out/orders/alice.json).
   It can only withdraw Alice's USDCx to Alice, and only when the guard says the pool tripped.
   keeper: calm
+
 5. A borrower takes 850 USDCx against XLM: utilization 85%
   pool: utilization 85.00%, backstop queued 0.00%, status 1
   keeper: calm (below Alice's 90%)
+
 6. The borrower takes 70 more: utilization 92%
   pool: utilization 92.00%, backstop queued 0.00%, status 1
   Bob notices too and signs a full withdrawal (it simulates fine: 80 USDCx is still free).
   keeper: Utilization tripped -> submitted Alice's order
-  Alice's wallet: 0.00 -> 50.00 USDCx (keeper paid the 0.0046 XLM fee)
-  https://stellar.expert/explorer/testnet/tx/a30ee1576613bd36bb073f81a620f5c037467c97b90dcf08b27abb912913c9ee
+  Alice's wallet: 0.00 -> 50.00 USDCx (keeper paid the 0.0047 XLM fee)
+  https://stellar.expert/explorer/testnet/tx/e52123ed804533e28a3fec413564e8dea43e11b493f862e12750c6d856fd9479
   pool: utilization 96.84%, backstop queued 0.00%, status 1
+
 7. Bob's withdrawal reaches the chain after Alice's exit
   refused on chain: Blend InvalidUtilRate (1207): not enough free liquidity
-  https://stellar.expert/explorer/testnet/tx/5212476f8c73221f29a65da6f1c0ab0bf59927bf2681bc4b2ba3ff93f7dd42c6
+  https://stellar.expert/explorer/testnet/tx/63fe6e724a477cacd9dc21a9a91f147b436043088790b8a99b5e0280875af3be
   Bob's wallet: 0.00 USDCx. His 50 stays in the pool until borrowers repay or the rate rises enough to pull in deposits.
+
 8. The used order is dead, even if Alice arms again
   Alice re-armed; keeper retries the old order: tripped-but-failed (order already used (Soroban spent its nonce))
   Soroban recorded the order's nonce when it fired, so a new exit needs a new signature.
+
 Done. Contract IDs and every tx hash: demo-out/testnet-demo.json
-Guard: https://stellar.expert/explorer/testnet/contract/CA3CZJX4OSTTDB2LY6WNM2TZLBH5XTH4C2PPIKTOOANAYHSPGMTU56CO
+Guard: https://stellar.expert/explorer/testnet/contract/CCLTEJO6ZR4JSYOJB664EBKO3ZAHMHER2UGWHTWHNXHEJZQRFAQ63TRZ
