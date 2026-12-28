@@ -1,19 +1,20 @@
 // Canary: one guarded exit on the live playground, through its public API
-// only, the way a visitor's browser does it. No keys are needed: a fresh
-// friendbot account deposits faucet USDCx, arms the guard, signs an order,
-// starts a run, and waits for the site's keeper to fire the exit. The pool is
-// set back to calm afterwards.
+// only, the way a visitor's browser does it, using the integration SDK
+// (sdk/index.ts). No keys are needed: a fresh friendbot account deposits
+// faucet USDCx, arms the guard, signs a two-rung ladder of exit orders,
+// starts a run, and waits for the site's keeper to fire both rungs. The pool
+// is set back to calm afterwards.
 //
 //   node scripts/canary.ts [https://earnguard.vercel.app]
 //
-// Exit code 0 only if the exit landed and paid the whole deposit back
+// Exit code 0 only if both rungs landed and paid the whole deposit back
 // (interest can add a little; rounding may take at most 0.0001).
 
 import { appendFileSync } from "node:fs";
 import { Asset, Keypair, Operation } from "@stellar/stellar-sdk";
 import { WASM } from "./lib/stack.ts";
 import { balance, bind, invoke, send, server } from "./lib/net.ts";
-import { WITHDRAW_ALL, signExitOrder } from "../keeper/order.ts";
+import { armOperation, ladderAmounts, sendToKeeper, signExitOrders } from "../sdk/index.ts";
 
 const BASE = (process.argv[2] ?? "https://earnguard.vercel.app").replace(/\/$/, "");
 const t0 = Date.now();
@@ -26,7 +27,9 @@ const api = async (path: string, body?: unknown) => {
 };
 const fmt = (v: bigint) => (Number(v) / 1e7).toFixed(2);
 // The shared pool can change between simulation and apply (another visitor,
-// or our own reset), which fails a transaction on its resource footprint.
+// or our own reset), which fails a transaction on its resources. A brand-new
+// account's first deposit also failed this way on its first try in each of
+// four local runs (resource_limit_exceeded) and passed on the second.
 // Simulate again and resend.
 async function again<T>(f: () => Promise<T>): Promise<T> {
   for (let i = 0; ; i++) {
@@ -67,45 +70,44 @@ try {
     to: u,
     requests: [{ address: cfg.assets.usdc, amount: 100n * 10_000_000n, request_type: 2 }],
   }));
-  await again(() => invoke(user, guard, "arm", {
-    user: u,
-    pool: pool.id,
-    policy: { asset: cfg.assets.usdc, max_util_bps: 9_000, max_q4w_bps: 10_000, exit_on_ice: true },
-  }));
+  await again(() => send(user, armOperation(guard, u, pool.id, { asset: cfg.assets.usdc, maxUtilBps: 9_000, maxQ4wBps: 10_000, exitOnIce: true })));
   const latest = (await server.getLatestLedger()).sequence;
-  const order = await signExitOrder({
+  const orders = await signExitOrders({
     guard,
     pool,
     user: u,
     asset: cfg.assets.usdc,
-    collateral: WITHDRAW_ALL,
-    supply: 0n,
+    amounts: ladderAmounts(100n * 10_000_000n, 2),
+    bucket: "collateral",
     validUntilLedger: latest + 17_280,
     networkPassphrase: cfg.passphrase,
     signer: user,
   });
-  log("deposited 100 USDCx, armed at 90%, signed one exit order");
+  log(`deposited 100 USDCx, armed at 90%, signed a ladder of ${orders.length} exit orders`);
 
-  const calm = await api("/api/keeper", { order });
+  const keeper = BASE + "/api/keeper";
+  const calm = await sendToKeeper(keeper, orders[0]);
   if (calm.status !== "calm") throw new Error(`keeper should hold the order in a calm pool, said: ${calm.text}`);
 
   stressed = true;
   await api("/api/stress", { utilBps: 9_200 });
   log("borrower demand to 92%");
   const before = await balance(cfg.assets.usdc, u, u);
-  for (let i = 0; i < 30; i++) {
-    const r = await api("/api/keeper", { order });
+  const txs: string[] = [];
+  for (let i = 0; i < 40 && txs.length < orders.length; i++) {
+    const r = await sendToKeeper(keeper, orders[txs.length]);
     if (r.status === "exited") {
-      const after = await balance(cfg.assets.usdc, u, u);
-      // The deposit back, less at most 0.0001 of rounding.
-      Object.assign(result, { ok: after - before >= 100n * 10_000_000n - 1_000n, out: fmt(after - before), tx: r.hash, text: r.text });
-      log(`${r.text} (tx ${r.hash})`);
-      break;
+      txs.push(r.hash!);
+      log(`rung ${txs.length} of ${orders.length}: ${r.text} (tx ${r.hash})`);
+      continue;
     }
-    if (r.done) throw new Error(`keeper gave up: ${r.text}`);
+    if (r.done) throw new Error(`keeper gave up on rung ${txs.length + 1}: ${r.text}`);
     await new Promise((res) => setTimeout(res, 6_000));
   }
-  if (!result.tx) throw new Error("no exit within 3 minutes");
+  if (txs.length < orders.length) throw new Error(`${txs.length} of ${orders.length} rungs fired within 4 minutes`);
+  const after = await balance(cfg.assets.usdc, u, u);
+  // The deposit back, less at most 0.0001 of rounding.
+  Object.assign(result, { ok: after - before >= 100n * 10_000_000n - 1_000n, out: fmt(after - before), tx: txs.at(-1), txs });
 } catch (e) {
   result.error = (e as Error).message;
   log(`FAILED: ${result.error}`);
@@ -117,7 +119,8 @@ try {
     appendFileSync(
       process.env.GITHUB_STEP_SUMMARY,
       result.ok
-        ? `**Canary passed** in ${result.seconds} s: ${result.out} USDCx out, [exit tx](https://stellar.expert/explorer/testnet/tx/${result.tx}).\n`
+        ? `**Canary passed** in ${result.seconds} s: ${result.out} USDCx out in ${(result.txs as string[]).length} rungs: ` +
+          (result.txs as string[]).map((h, i) => `[rung ${i + 1}](https://stellar.expert/explorer/testnet/tx/${h})`).join(", ") + ".\n"
         : `**Canary failed** after ${result.seconds} s: ${result.error ?? "exit did not pay the whole deposit"}\n`,
     );
   }
