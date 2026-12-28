@@ -235,6 +235,14 @@ if (existsSync(spellsPath)) {
   for (const k of ["from_ledger", "from_at", "until_ledger", "until_at", "minutes", "lowest_free_usdc", "supplied_usdc"]) put(`spells.longest.${k}`, s.longest[k], src);
 }
 
+const kt2Path = root("killtests/varial-pool/results/summary.json");
+if (existsSync(kt2Path)) {
+  const s = JSON.parse(readFileSync(kt2Path, "utf8"));
+  const src = "killtests/varial-pool/results/summary.json (killtest-varial workflow run 52400134882)";
+  put("killtest2.verdict", s.verdict, src);
+  for (const [k, v] of Object.entries(s.total)) put(`killtest2.${k}`, v as number, src);
+}
+
 // ---------------------------------------------------------------- mainnet fork (contracts/earn-guard/tests/mainnet_fork.rs)
 
 const forkPath = root("analysis/fork/result.json");
@@ -276,7 +284,7 @@ const blocks: Record<string, () => string> = {
           : ""
       }`,
       `- **It has run dry before:** between ${get("spells.first_day")} and ${get("spells.last_day")}, that same pool was 99% or more lent out ${get("spells.count")} times, with at most ${usdWhole(get("spells.max_supplied_usdc"))} in it each time and once for ${(Number(get("spells.longest.minutes")) / 60).toFixed(1)} hours with $${Number(get("spells.longest.lowest_free_usdc")).toFixed(2)} free. In ${get("spells.jumped_past_line")} of the ${get("spells.count")} it went from under 90% to over 99% in one step, too fast for a 90% guard ([each spell](docs/evidence.md#when-it-ran-dry)).`,
-      `- **What we did not find:** a mainnet victim. We looked for withdrawals Blend refused that February night and found **${get("killtest.stress.refused_1207")} in ${get("killtest.stress.withdraws")}**, so our own [kill test](killtests/refused-withdrawals/RESULT.md) says ${get("killtest.verdict")}. We claim the mechanism, not a rescue.`,
+      `- **What we did not find:** a mainnet victim. We looked for withdrawals Blend refused that February night and found **${get("killtest.stress.refused_1207")} in ${get("killtest.stress.withdraws")}**, and **${get("killtest2.refused_1207")} in ${get("killtest2.withdraws")}** while Varial Earn's pool was dry. Our own kill tests say ${get("killtest.verdict")} ([first](killtests/refused-withdrawals/RESULT.md)) and ${get("killtest2.verdict")} ([second](killtests/varial-pool/RESULT.md)). We claim the mechanism, not a rescue.`,
     ].join("\n"),
 
   glance: () =>
@@ -296,7 +304,7 @@ const blocks: Record<string, () => string> = {
       `| The mechanism fires | keeper exit ${txLink("demo.tx.keeper_exit_alice")} and the twin's refusal ${txLink("demo.tx.bob_withdraw_refused")} |`,
       `| The keeper cannot misuse an order | \`npm run attack\`, or *Run every attack* on the live app: ${get("attacks.refused")} of ${get("attacks.total")} attacks with real signed orders refused by the live contracts with the expected error; the unchanged order ${get("attacks.control") ? "goes through" : "did **not** go through"} (simulated ${day(get("attacks.at"))}, nothing sent) |`,
       `| It works on mainnet's real state | \`npm run fork\`: Blend's deployed code and real positions, copied from mainnet ledger ${ledgerLink("fork.ledger")}, run locally with the guard ([what happens](docs/evidence.md#the-first-case)) |`,
-      `| It keeps working | the [canary workflow](.github/workflows/canary.yml) hands a two-rung order to the live app's keeper, starts a run, and only watches the chain. We have started it by hand; it is also set to start after every push that passes CI, and on a schedule GitHub may skip ([every run](https://github.com/Dydex/earnguard/actions/workflows/canary.yml)) |`,
+      `| It keeps working | the [canary workflow](.github/workflows/canary.yml) hands a two-rung order to the live app's keeper, starts a run, and only watches the chain. It starts by itself after every push that passes CI ([first automatic run](https://github.com/Dydex/earnguard/actions/runs/52400242367), 2026-12-28; [every run](https://github.com/Dydex/earnguard/actions/workflows/canary.yml)) |`,
       `| Tests pass | \`cargo test\` (${get("tests.passed")} tests, one of them the mainnet fork; the trip rule is checked over 14,112 edge combinations) |`,
       `| The evidence reproduces | \`npm run demo\` replays the whole run on testnet; \`npm run evidence\` re-reads mainnet and rewrites these numbers |`,
       `| What a review found | one self-review, by the AI tool that helped write the code: no way found to take a deposit, six limits written down. Nobody independent has reviewed it ([docs/security-reviews.md](docs/security-reviews.md)) |`,
@@ -461,6 +469,8 @@ const blocks: Record<string, () => string> = {
           ),
           ``,
           `Verdict against the criterion written before the run: **${get("killtest.verdict")}** ([RESULT.md](killtests/refused-withdrawals/RESULT.md)).`,
+          ``,
+          `A second test read all ${Number(get("killtest2.ledgers_scanned")).toLocaleString("en-US")} ledgers (${get("killtest2.ledgers_missing")} missing) of the six longest spells when Varial Earn's pool was at 99% or more: ${get("killtest2.withdraws")} withdraw calls on that pool, ${get("killtest2.withdraw_failed")} failed, ${get("killtest2.refused_1207")} refused with 1207. Verdict: **${get("killtest2.verdict")}** ([RESULT.md](killtests/varial-pool/RESULT.md)).`,
         ].join("\n")
       : "The kill test has not finished yet; see [killtests/refused-withdrawals](killtests/refused-withdrawals/README.md).",
 };

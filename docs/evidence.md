@@ -76,6 +76,8 @@ before the run.
 | control, 2026-02-15 | 1530 (missing 0) | 58 | 0 | 0 |
 
 Verdict against the criterion written before the run: **FAIL** ([RESULT.md](../killtests/refused-withdrawals/RESULT.md)).
+
+A second test read all 7,761 ledgers (0 missing) of the six longest spells when Varial Earn's pool was at 99% or more: 9 withdraw calls on that pool, 0 failed, 0 refused with 1207. Verdict: **FAIL** ([RESULT.md](../killtests/varial-pool/RESULT.md)).
 <!-- facts:end -->
 
 ## The pool behind Varial Earn
@@ -142,9 +144,9 @@ The same pool, while it was small, spent these spells at 99% or more:
 This shows that the cash in this pool has run out, several times. It does not
 show that a guard would have helped: where the "just before" column is under
 90%, a single ledger took the pool past the line and past 99% together, and a
-90% order had nothing to act on. A lower line gives more warning. We also have
-not shown that anyone was refused in these spells; the
-[second kill test](../killtests/varial-pool/README.md) asks that question.
+90% order had nothing to act on. A lower line gives more warning. We also
+looked for depositors refused during the six longest spells and found none
+([second kill test](../killtests/varial-pool/RESULT.md)).
 
 ### What moves it past 90%
 
