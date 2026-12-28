@@ -1,0 +1,29 @@
+name: mutants
+# Mutation testing of the guard: cargo-mutants breaks the contract one small
+# change at a time and checks that a test fails each time. A "missed" mutant is
+# a change no test noticed. Started by hand; the result is in
+# docs/security-reviews.md.
+on: workflow_dispatch
+jobs:
+  mutants:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [0, 1, 2, 3, 4, 5]
+    steps:
+      - uses: actions/checkout@v4
+      - run: rustup show active-toolchain
+      - uses: Swatinem/rust-cache@v2
+      - uses: taiki-e/install-action@v2
+        with:
+          tool: cargo-mutants@27.1.0
+      # Exits non-zero when a mutant is missed, which is a finding to read, not
+      # a broken job; the report is uploaded either way.
+      - run: cargo mutants -p earn-guard --shard ${{ matrix.shard }}/6 --timeout 300
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: mutants-${{ matrix.shard }}
+          path: mutants.out/

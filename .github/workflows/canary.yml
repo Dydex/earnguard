@@ -1,8 +1,12 @@
 name: canary
-# Scheduled every 30 minutes (GitHub decides when it really runs): one guarded exit on the live playground, through its public
-# API only (scripts/canary.ts). Fresh friendbot account, no secrets. The run's
-# summary links the exit transaction; the badge is this workflow's status.
+# One guarded exit on the live playground, through its public API only
+# (scripts/canary.ts). Fresh friendbot account, no secrets. Starts after every
+# push to main that passes ci, and on a schedule, which GitHub may delay or skip.
 on:
+  workflow_run:
+    workflows: [ci]
+    types: [completed]
+    branches: [main]
   schedule:
     - cron: "13,43 * * * *"
   workflow_dispatch:
@@ -11,6 +15,7 @@ concurrency:
   cancel-in-progress: false
 jobs:
   exit:
+    if: github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:

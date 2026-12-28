@@ -11,3 +11,4 @@ app/dist/
 .vercel/
 .env*
 __pycache__/
+mutants.out*/
