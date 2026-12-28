@@ -538,9 +538,11 @@ function renderFeed() {
 }
 
 function renderStress() {
+  const off = (b: HTMLElement) => Math.abs(Number(b.dataset.util) - poolUtil);
+  const nearest = Math.min(...$$(".seg button").map(off));
   for (const b of $$<HTMLButtonElement>(".seg button")) {
     b.disabled = busy || autopiloting;
-    b.classList.toggle("active", Math.abs(Number(b.dataset.util) - poolUtil) <= 150);
+    b.classList.toggle("active", off(b) === nearest && nearest <= 150);
   }
   $<HTMLButtonElement>("#autopilot").disabled = busy || autopiloting;
 }
