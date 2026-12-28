@@ -346,8 +346,9 @@ const loadExit = (user: string) => loadJson<ExitRecord | null>(scope("exit", use
 const signedLedger = (user: string) => loadJson<number | null>(scope("signed", user), null);
 /** A page-only copy carries the rung number; the keeper gets the bare order. */
 const bare = ({ rung: _r, rungs: _n, ...order }: any) => order;
-async function handOver(user: string, ledger: number) {
-  await handToKeeper("/api/orders", loadOrders(user).map(bare));
+async function handOver(user: string, ledger: number, orders: any[]) {
+  await handToKeeper("/api/orders", orders.map(bare));
+  saveOrders(user, orders);
   localStorage.setItem(scope("signed", user), String(ledger));
 }
 function note(user: string, text: string, hash?: string) {
@@ -372,7 +373,7 @@ async function watchTick(line: number | undefined) {
   let ledger = signedLedger(user);
   if (ledger === null) {
     ledger = (await chain.server.getLatestLedger()).sequence;
-    await handOver(user, ledger);
+    await handOver(user, ledger, orders);
   }
   const rungs = orders.length;
   const seen = loadExit(user)?.hashes ?? [];
@@ -681,15 +682,10 @@ const actions: Record<Step, () => Promise<string | void>> = {
       });
       orders.push(amounts.length > 1 ? { ...order, rung: i + 1, rungs: amounts.length } : order);
     }
-    localStorage.removeItem(scope("signed", w.address));
+    // Kept here only once the keeper has them, so the page never shows an
+    // order as held when it is not.
+    await handOver(w.address, latest, orders);
     localStorage.removeItem(scope("exit", w.address));
-    saveOrders(w.address, orders);
-    try {
-      await handOver(w.address, latest);
-    } catch (e) {
-      saveOrders(w.address, []);
-      throw e;
-    }
     note(w.address, orders.length > 1 ? `signed a ladder of ${orders.length} exit orders; the hosted keeper has them` : "signed an exit order; the hosted keeper has it");
   },
 };

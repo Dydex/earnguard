@@ -13,7 +13,7 @@
 //   EG_KEEPER_SECRET     pays fees for exits
 
 import type { IncomingMessage, ServerResponse } from "node:http";
-import { Queue } from "@vercel/queue";
+import { QueueClient } from "@vercel/queue";
 import deployment from "../deployments/playground.json" with { type: "json" };
 import type { Deployment } from "../scripts/lib/stack.ts";
 import { playground } from "./core.ts";
@@ -26,10 +26,11 @@ function need(name: string): string {
 }
 
 const TOPIC = "keeper-jobs";
-// A Queue follows the production deployment: jobs queued before a redeploy
-// are handled by the new code.
-let queue: Queue | null = null;
-const jobs = () => (queue ??= new Queue({ region: process.env.VERCEL_REGION ?? "iad1" }));
+// Jobs stay with the deployment that queued them, so orders signed before a
+// redeploy are still held by the old one. (The SDK's `Queue`, which would
+// follow the newest deployment, is refused for this project.)
+let queue: QueueClient | null = null;
+const jobs = () => (queue ??= new QueueClient({ region: process.env.VERCEL_REGION ?? "iad1" }));
 
 const dispatch: Dispatch = async (job, delaySeconds) => {
   await jobs().send(TOPIC, job, { delaySeconds, idempotencyKey: `${job.id}:${job.hop}` });
