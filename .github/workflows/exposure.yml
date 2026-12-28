@@ -1,0 +1,65 @@
+name: exposure
+# Depositor exposure in Blend's Fixed v2.1 pool (analysis/exposure/README.md).
+# One job per UTC day reads that day's ledgers from the AWS public Stellar
+# archive; a final job reads each found depositor's current position from
+# mainnet RPC. Started by hand; results are uploaded as an artifact and
+# committed afterwards with the run's URL in RESULT.md.
+on:
+  workflow_dispatch:
+    inputs:
+      days:
+        description: "days to scan, ending yesterday (UTC)"
+        default: "60"
+jobs:
+  dates:
+    runs-on: ubuntu-latest
+    outputs:
+      list: ${{ steps.d.outputs.list }}
+    steps:
+      - id: d
+        run: |
+          list=$(for i in $(seq 1 "${{ inputs.days }}"); do date -u -d "-$i day" +%F; done | jq -R . | jq -sc .)
+          echo "list=$list" >> "$GITHUB_OUTPUT"
+  scan:
+    needs: dates
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    strategy:
+      fail-fast: false
+      max-parallel: 20
+      matrix:
+        date: ${{ fromJson(needs.dates.outputs.list) }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install -q -r killtests/refused-withdrawals/requirements.txt
+      - run: python -I analysis/exposure/scan.py ${{ matrix.date }} CBAKAZUEJBAFA2DCGBRS2WKJT3FNIMJBHTFL76AY7XMAVEINQNNIQWAO 48
+      - uses: actions/upload-artifact@v4
+        with:
+          name: exposure-${{ matrix.date }}
+          path: analysis/exposure/results/
+  merge:
+    needs: scan
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: exposure-*
+          path: analysis/exposure/results/
+          merge-multiple: true
+      - run: node analysis/exposure/merge.ts
+      - uses: actions/upload-artifact@v4
+        with:
+          name: exposure-result
+          path: |
+            analysis/exposure/results/
+            analysis/exposure/RESULT.md
