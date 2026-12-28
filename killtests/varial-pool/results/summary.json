@@ -1,0 +1,74 @@
+{
+ "verdict": "FAIL",
+ "pool": "CBAKAZUEJBAFA2DCGBRS2WKJT3FNIMJBHTFL76AY7XMAVEINQNNIQWAO",
+ "total": {
+  "ledgers_scanned": 7761,
+  "ledgers_missing": 0,
+  "withdraws": 9,
+  "withdraw_failed": 0,
+  "refused_1207": 0,
+  "other_1207": 0
+ },
+ "windows": {
+  "nov02a": {
+   "first": 65263838,
+   "last": 65267113,
+   "ledgers_scanned": 3276,
+   "ledgers_missing": 0,
+   "withdraws": 4,
+   "withdraw_failed": 0,
+   "refused_1207": 0,
+   "other_1207": 0
+  },
+  "nov02b": {
+   "first": 65267470,
+   "last": 65267753,
+   "ledgers_scanned": 284,
+   "ledgers_missing": 0,
+   "withdraws": 1,
+   "withdraw_failed": 0,
+   "refused_1207": 0,
+   "other_1207": 0
+  },
+  "nov10a": {
+   "first": 65407688,
+   "last": 65408006,
+   "ledgers_scanned": 319,
+   "ledgers_missing": 0,
+   "withdraws": 1,
+   "withdraw_failed": 0,
+   "refused_1207": 0,
+   "other_1207": 0
+  },
+  "nov10b": {
+   "first": 65412432,
+   "last": 65413485,
+   "ledgers_scanned": 1054,
+   "ledgers_missing": 0,
+   "withdraws": 1,
+   "withdraw_failed": 0,
+   "refused_1207": 0,
+   "other_1207": 0
+  },
+  "dec03": {
+   "first": 65798913,
+   "last": 65801120,
+   "ledgers_scanned": 2208,
+   "ledgers_missing": 0,
+   "withdraws": 2,
+   "withdraw_failed": 0,
+   "refused_1207": 0,
+   "other_1207": 0
+  },
+  "dec06": {
+   "first": 65854681,
+   "last": 65855300,
+   "ledgers_scanned": 620,
+   "ledgers_missing": 0,
+   "withdraws": 0,
+   "withdraw_failed": 0,
+   "refused_1207": 0,
+   "other_1207": 0
+  }
+ }
+}

@@ -1,7 +1,7 @@
 # Kill test 2: was anyone refused when Varial Earn's own pool ran dry?
 
-Status: criterion written 2026-12-28, before the run. The result goes in
-RESULT.md whatever it says. The [first kill test](../refused-withdrawals/README.md)
+Status: criterion written 2026-12-28, before the run. The result is in
+[RESULT.md](RESULT.md). The [first kill test](../refused-withdrawals/README.md)
 looked at YieldBlox in February and found no refusal.
 
 ## Question
