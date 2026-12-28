@@ -199,7 +199,7 @@ const blocks: Record<string, () => string> = {
       `The pool behind Varial Earn holds ${money(get("mainnet.usdc_supplied"))} of USDC at`,
       `${pct(get("mainnet.util_bps"))} utilization today. We have not shown a depositor refused on mainnet:`,
       has("killtest.verdict")
-        ? `the [kill test](killtests/refused-withdrawals/RESULT.md) over the YieldBlox drain came back **${get("killtest.verdict")}**.`
+        ? `the [kill test](killtests/refused-withdrawals/RESULT.md) over the YieldBlox drain found **${get("killtest.stress.refused_1207")} refusals in ${get("killtest.stress.withdraws")} withdrawals** (criterion: ${get("killtest.verdict")}).`
         : `the [kill test](killtests/refused-withdrawals/README.md) over the YieldBlox drain has not finished yet.`,
     ].join("\n"),
 

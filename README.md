@@ -18,7 +18,7 @@ On testnet, running Blend's mainnet contract bytes, a guarded depositor got
 moment, was refused on chain by Blend with error 1207 ([`5212476f…42c6`](https://stellar.expert/explorer/testnet/tx/5212476f8c73221f29a65da6f1c0ab0bf59927bf2681bc4b2ba3ff93f7dd42c6)).
 The pool behind Varial Earn holds $27.71M of USDC at
 85.9% utilization today. We have not shown a depositor refused on mainnet:
-the [kill test](killtests/refused-withdrawals/README.md) over the YieldBlox drain has not finished yet.
+the [kill test](killtests/refused-withdrawals/RESULT.md) over the YieldBlox drain found **0 refusals in 223 withdrawals** (criterion: FAIL).
 <!-- facts:end -->
 
 Status, 2026-12-28: testnet only. The guard is not deployed on mainnet, it
@@ -48,7 +48,7 @@ has no outside users yet, and no review round has been run.
 - **Tests:** 17 passing, 0 failing (`cargo test`; 16 on the guard, run against Blend's real v2 wasm)
 - **Security:** no review round, no paid audit ([docs/security-reviews.md](docs/security-reviews.md))
 - **Partners:** Blend (protocol the guard acts on) and Varial Earn (the pool it targets) are named, not partners. No partner integrations.
-- **Built:** all code written from 2026-12-24 (first commit `08f9441`), inside the window; 36 commits on 2026-12-24, 2026-12-27, 2026-12-28
+- **Built:** all code written from 2026-12-24 (first commit `08f9441`), inside the window; 41 commits on 2026-12-24, 2026-12-27, 2026-12-28
 - **Toolchain:** Rust 1.100.1 (rust-toolchain.toml), soroban-sdk 25, Node ≥ 22.18, @stellar/stellar-sdk 17
 <!-- facts:end -->
 
@@ -84,7 +84,12 @@ earlier as a control, for withdrawals Blend refused. The criterion was
 committed before the run.
 
 <!-- facts:begin killtest -->
-The kill test has not finished yet; see [killtests/refused-withdrawals](killtests/refused-withdrawals/README.md).
+| window | ledgers scanned | Blend withdraw calls | failed on chain | refused with 1207 |
+|---|---|---|---|---|
+| YieldBlox drain, 2026-02-22 | 1530 (missing 0) | 223 | 5 | 0 |
+| control, 2026-02-15 | 1530 (missing 0) | 58 | 0 | 0 |
+
+Verdict against the criterion written before the run: **FAIL** ([RESULT.md](killtests/refused-withdrawals/RESULT.md)).
 <!-- facts:end -->
 
 ## Why: the problem
@@ -399,9 +404,11 @@ contracts that run the same bytes:
 
 ## Run it
 
-From a fresh clone: `npm install && npm run demo`. This has not been timed on
-a clean machine yet; on the development machine the demo takes about three
-minutes when the public testnet RPC is responsive.
+From a fresh clone: `npm ci && npm run demo`. On a clean GitHub runner this
+took **167 s** from `npm ci` to the finished demo against public testnet
+([run](https://github.com/Dydex/earnguard/actions/runs/52277639381),
+[workflow](.github/workflows/fresh-clone.yml)). Node 24; no Rust toolchain is
+needed, because the demo deploys the committed wasm files.
 
 ## Contract interface
 
