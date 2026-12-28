@@ -18,6 +18,7 @@ import {
   server,
   submit,
   upload,
+  loadAccount,
   type Bound,
 } from "./net.ts";
 
@@ -305,7 +306,7 @@ export async function createUsers(
   stack: Pick<Stack, "deployer" | "usdcAsset">,
   users: { kp: Keypair; xlm: string | null; usdcx: string; extra?: { asset: Asset; amount: string }[] }[],
 ): Promise<string> {
-  const account = await server.getAccount(stack.deployer.publicKey());
+  const account = await loadAccount(stack.deployer.publicKey());
   const b = new TransactionBuilder(account, {
     fee: (Number(BASE_FEE) * 10).toString(),
     networkPassphrase: TESTNET.passphrase,

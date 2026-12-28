@@ -81,7 +81,7 @@ export async function loadAccount(id: string) {
 export async function fund(who: Keypair | string): Promise<void> {
   const addr = typeof who === "string" ? who : who.publicKey();
   let last: unknown;
-  for (let attempt = 0; attempt < 4; attempt++) {
+  for (let attempt = 0; attempt < 8; attempt++) {
     try {
       const r = await fetch(`${TESTNET.friendbot}/?addr=${addr}`, { signal: AbortSignal.timeout(30_000) });
       // 400 means the account already exists, which is what we wanted.
@@ -90,7 +90,7 @@ export async function fund(who: Keypair | string): Promise<void> {
     } catch (e) {
       last = e;
     }
-    await new Promise((res) => setTimeout(res, 2000 * (attempt + 1)));
+    await new Promise((res) => setTimeout(res, Math.min(30_000, 2000 * 2 ** attempt)));
   }
   throw last;
 }
@@ -145,6 +145,46 @@ export async function send(
   }
   tx.sign(source, ...(opts.extraSigners ?? []));
   return submit(tx);
+}
+
+/**
+ * Build, simulate and sign a Soroban call now, to submit later. The footprint
+ * and resources come from the state at signing time, so the transaction can
+ * still reach the chain after that state has changed, and fail there.
+ */
+export async function prepare(source: Keypair, op: xdr.Operation, validForSeconds = 300): Promise<Transaction> {
+  const account = await loadAccount(source.publicKey());
+  let tx: Transaction = new TransactionBuilder(account, {
+    fee: (Number(BASE_FEE) * 100).toString(),
+    networkPassphrase: TESTNET.passphrase,
+  })
+    .addOperation(op)
+    .setTimeout(validForSeconds)
+    .build();
+  const sim = await server.simulateTransaction(tx);
+  if (rpc.Api.isSimulationError(sim)) throw new TxFailed(`simulation failed: ${sim.error}`, sim);
+  tx = rpc.assembleTransaction(tx, sim).build();
+  tx.sign(source);
+  return tx;
+}
+
+/** Submit a signed transaction and report how the chain recorded it. */
+export async function submitRecorded(
+  tx: Transaction,
+): Promise<{ hash: string; ledger?: number; successful: boolean; contractError?: number }> {
+  const res = await server.sendTransaction(tx);
+  if (res.status === "ERROR") throw new TxFailed(`send failed: ${JSON.stringify(res.errorResult)}`, res);
+  const done = await server.pollTransaction(res.hash, { attempts: 60, sleepStrategy: () => 1000 });
+  const successful = done.status === rpc.Api.GetTransactionStatus.SUCCESS;
+  // A failed contract call leaves an "error" diagnostic event such as
+  // Error(Contract, #1207). Search the decoded events for the code.
+  let contractError: number | undefined;
+  const text = JSON.stringify((done as any).diagnosticEventsXdr ?? [], (_k, v) =>
+    typeof v === "bigint" ? v.toString() : v instanceof Uint8Array ? undefined : v,
+  );
+  const m = text.match(/"contractCode"\s*:\s*(\d+)|"contract"\s*:\s*(\d+)/);
+  if (m) contractError = Number(m[1] ?? m[2]);
+  return { hash: res.hash, ledger: (done as any).ledger, successful, contractError };
 }
 
 export async function submit(tx: Transaction): Promise<Sent> {
