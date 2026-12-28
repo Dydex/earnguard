@@ -17,7 +17,8 @@ repay. Whoever leaves first gets out, so someone has to be watching.
 - **The night it is for:** on 22 February 2026, YieldBlox's USDC reserve on mainnet passed 90% lent out with $456,300 still free. A 90% guard had **79 minutes** before the reserve passed 99%; it bottomed out at $22 behind $7.02M of deposits. That is enough for the first people out, not for everyone, and the cash came back later that night ([ledger by ledger](analysis/exposure/yieldblox/RESULT.md)).
 - **It works, on testnet:** a guarded depositor got 50.00 USDCx back when the pool crossed her line ([`e52123ed…9479`](https://stellar.expert/explorer/testnet/tx/e52123ed804533e28a3fec413564e8dea43e11b493f862e12750c6d856fd9479)). An unguarded one who signed at the same moment was refused by Blend, error 1207 ([`63fe6e72…f3be`](https://stellar.expert/explorer/testnet/tx/63fe6e724a477cacd9dc21a9a91f147b436043088790b8a99b5e0280875af3be)).
 - **It works on mainnet's real state:** in a local replay, the guard took a real depositor's position out at 90.09%, and Blend refused a same-size depositor without one ([fork test](contracts/earn-guard/tests/mainnet_fork.rs)).
-- **It could matter today:** the pool behind Varial Earn holds $27.90M of USDC, 85.3% of it lent out. One depositor holds $13.86M, more than the $3.92M that was free when we scanned it ([scan](analysis/exposure/RESULT.md)).
+- **It could matter today:** the pool behind Varial Earn holds $27.92M of USDC, 85.2% of it lent out. One depositor holds $13.86M, more than the $3.92M that was free when we scanned it ([scan](analysis/exposure/RESULT.md)).
+- **It has run dry before:** between 2026-11-02 and 2026-12-06, that same pool was 99% or more lent out 10 times, with at most $53,450 in it each time and once for 4.5 hours with $0.01 free. In 6 of the 10 it went from under 90% to over 99% in one step, too fast for a 90% guard ([each spell](docs/evidence.md#when-it-ran-dry)).
 - **What we did not find:** a mainnet victim. We looked for withdrawals Blend refused that February night and found **0 in 223**, so our own [kill test](killtests/refused-withdrawals/RESULT.md) says FAIL. We claim the mechanism, not a rescue.
 <!-- facts:end -->
 
@@ -66,9 +67,14 @@ by hand ([keeper/order.ts](keeper/order.ts)). More in
 | A wallet or app with an earn feature | [The SDK](sdk/README.md): build the order, hand it to a keeper, read exits from the chain |
 | Anyone willing to run a keeper | `npm run keeper`; several can hold the same order safely |
 
-Existing Blend tools we found send alerts to people. We found no depositor-side
-exit on Blend, in this hackathon or before it
-([prior art and how we searched](docs/how-it-works.md#prior-art)).
+Two other entries in this hackathon, both called Postern, also get lenders out.
+[UEddy/Postern](https://github.com/UEddy/Postern) covers five protocols with
+many more triggers, for money deposited in its vault.
+[ROHANROOSWELT/Postern](https://github.com/ROHANROOSWELT/Postern) is the closest
+to this: no custody, one signed exit, and a minimum payout we do not have. Earn
+Guard's own part is the line you set and the contract re-checks (cash, backstop
+queue, pool on ice), a ladder of partial exits, and a hosted keeper that works
+with your tab closed ([side by side](docs/how-it-works.md#prior-art)).
 
 ## Do not take our word for it
 
@@ -81,24 +87,26 @@ exit on Blend, in this hackathon or before it
 | The mechanism fires | keeper exit [`e52123ed…9479`](https://stellar.expert/explorer/testnet/tx/e52123ed804533e28a3fec413564e8dea43e11b493f862e12750c6d856fd9479) and the twin's refusal [`63fe6e72…f3be`](https://stellar.expert/explorer/testnet/tx/63fe6e724a477cacd9dc21a9a91f147b436043088790b8a99b5e0280875af3be) |
 | The keeper cannot misuse an order | `npm run attack`, or *Run every attack* on the live app: 8 of 8 attacks with real signed orders refused by the live contracts with the expected error; the unchanged order goes through (simulated 2026-12-28, nothing sent) |
 | It works on mainnet's real state | `npm run fork`: Blend's deployed code and real positions, copied from mainnet ledger [66233902](https://stellar.expert/explorer/public/ledger/66233902), run locally with the guard ([what happens](docs/evidence.md#the-first-case)) |
-| It keeps working | the [canary workflow](.github/workflows/canary.yml) hands a two-rung order to the live app's keeper, starts a run, and only watches the chain. We have started it by hand; it is also scheduled, but GitHub decides when that runs ([every run](https://github.com/Dydex/earnguard/actions/workflows/canary.yml)) |
-| Tests pass | `cargo test` (21 tests, one of them the mainnet fork; the trip rule is checked over 14,112 edge combinations) |
+| It keeps working | the [canary workflow](.github/workflows/canary.yml) hands a two-rung order to the live app's keeper, starts a run, and only watches the chain. We have started it by hand; it is also set to start after every push that passes CI, and on a schedule GitHub may skip ([every run](https://github.com/Dydex/earnguard/actions/workflows/canary.yml)) |
+| Tests pass | `cargo test` (22 tests, one of them the mainnet fork; the trip rule is checked over 14,112 edge combinations) |
 | The evidence reproduces | `npm run demo` replays the whole run on testnet; `npm run evidence` re-reads mainnet and rewrites these numbers |
-| The reviews are real | none were run: [docs/security-reviews.md](docs/security-reviews.md) says so and lists what the tests cover |
+| What a review found | one self-review, by the AI tool that helped write the code: no way found to take a deposit, six limits written down. Nobody independent has reviewed it ([docs/security-reviews.md](docs/security-reviews.md)) |
 <!-- facts:end -->
 
 ## What it does not do
 
 - **First out, not guaranteed out.** It gets you out early. It cannot create cash. If less is free than you hold, a ladder of smaller orders takes what is there.
 - **It needs a keeper.** The live app relies on one, ours. Anyone can run another.
+- **Someone rich enough can trigger it.** A large lender can push the pool past your line and back. You get your own money early, and they gain nothing.
+- **No minimum payout.** If Blend writes down bad debt first, you get your share of what is left.
 - **It moves the run earlier** for guarded users, as an attentive depositor already does by hand.
-- **No users yet, no mainnet deployment, no audit** ([what the tests cover](docs/security-reviews.md)).
+- **No users yet, no mainnet deployment, no audit** ([our self-review](docs/security-reviews.md)).
 - **The testnet pool is ours.** It runs Blend's mainnet contract code, with test tokens, a demo price feed and one demo borrower ([real vs mocked](docs/how-it-works.md#real-vs-mocked)).
 
 ## Built during the hackathon
 
 <!-- facts:begin glance -->
-All code was written inside the window: first commit `08f9441` on 2026-12-24, 94 commits on 2026-12-24, 2026-12-27, 2026-12-28.
+All code was written inside the window: first commit `08f9441` on 2026-12-24, 101 commits on 2026-12-24, 2026-12-27, 2026-12-28.
 Live guard [`CAPOQX6G…QKIG`](https://stellar.expert/explorer/testnet/contract/CAPOQX6GJBOBDJSEXINZ7DEHV2ISYTTKSON6FWZ2FMJERN4YMQTUQKIG), pool [`CBU3BACU…FNL4`](https://stellar.expert/explorer/testnet/contract/CBU3BACU7SV6KPB4FYNNSRISUPLE6GO3LQTQRSPH3YLZRAGFW52MFNL4), on Stellar testnet; mainnet is only read.
 Blend and Varial Earn are named because the guard acts on their pool. They are not partners.
 <!-- facts:end -->

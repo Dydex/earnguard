@@ -227,6 +227,14 @@ if (existsSync(exPath)) {
   }
 }
 
+const spellsPath = root("analysis/exposure/spells.json");
+if (existsSync(spellsPath)) {
+  const s = JSON.parse(readFileSync(spellsPath, "utf8"));
+  const src = "analysis/exposure/spells.json (exposure workflow, spells.py)";
+  for (const k of ["count", "days", "first_day", "last_day", "total_minutes", "max_supplied_usdc", "jumped_past_line"]) put(`spells.${k}`, s[k], src);
+  for (const k of ["from_ledger", "from_at", "until_ledger", "until_at", "minutes", "lowest_free_usdc", "supplied_usdc"]) put(`spells.longest.${k}`, s.longest[k], src);
+}
+
 // ---------------------------------------------------------------- mainnet fork (contracts/earn-guard/tests/mainnet_fork.rs)
 
 const forkPath = root("analysis/fork/result.json");
@@ -267,6 +275,7 @@ const blocks: Record<string, () => string> = {
           ? ` One depositor holds ${usdM(get("exposure.top1_usdc"))}, more than the ${usdM(get("exposure.usdc_free"))} that was free when we scanned it ([scan](analysis/exposure/RESULT.md)).`
           : ""
       }`,
+      `- **It has run dry before:** between ${get("spells.first_day")} and ${get("spells.last_day")}, that same pool was 99% or more lent out ${get("spells.count")} times, with at most ${usdWhole(get("spells.max_supplied_usdc"))} in it each time and once for ${(Number(get("spells.longest.minutes")) / 60).toFixed(1)} hours with $${Number(get("spells.longest.lowest_free_usdc")).toFixed(2)} free. In ${get("spells.jumped_past_line")} of the ${get("spells.count")} it went from under 90% to over 99% in one step, too fast for a 90% guard ([each spell](docs/evidence.md#when-it-ran-dry)).`,
       `- **What we did not find:** a mainnet victim. We looked for withdrawals Blend refused that February night and found **${get("killtest.stress.refused_1207")} in ${get("killtest.stress.withdraws")}**, so our own [kill test](killtests/refused-withdrawals/RESULT.md) says ${get("killtest.verdict")}. We claim the mechanism, not a rescue.`,
     ].join("\n"),
 
@@ -287,10 +296,10 @@ const blocks: Record<string, () => string> = {
       `| The mechanism fires | keeper exit ${txLink("demo.tx.keeper_exit_alice")} and the twin's refusal ${txLink("demo.tx.bob_withdraw_refused")} |`,
       `| The keeper cannot misuse an order | \`npm run attack\`, or *Run every attack* on the live app: ${get("attacks.refused")} of ${get("attacks.total")} attacks with real signed orders refused by the live contracts with the expected error; the unchanged order ${get("attacks.control") ? "goes through" : "did **not** go through"} (simulated ${day(get("attacks.at"))}, nothing sent) |`,
       `| It works on mainnet's real state | \`npm run fork\`: Blend's deployed code and real positions, copied from mainnet ledger ${ledgerLink("fork.ledger")}, run locally with the guard ([what happens](docs/evidence.md#the-first-case)) |`,
-      `| It keeps working | the [canary workflow](.github/workflows/canary.yml) hands a two-rung order to the live app's keeper, starts a run, and only watches the chain. We have started it by hand; it is also scheduled, but GitHub decides when that runs ([every run](https://github.com/Dydex/earnguard/actions/workflows/canary.yml)) |`,
+      `| It keeps working | the [canary workflow](.github/workflows/canary.yml) hands a two-rung order to the live app's keeper, starts a run, and only watches the chain. We have started it by hand; it is also set to start after every push that passes CI, and on a schedule GitHub may skip ([every run](https://github.com/Dydex/earnguard/actions/workflows/canary.yml)) |`,
       `| Tests pass | \`cargo test\` (${get("tests.passed")} tests, one of them the mainnet fork; the trip rule is checked over 14,112 edge combinations) |`,
       `| The evidence reproduces | \`npm run demo\` replays the whole run on testnet; \`npm run evidence\` re-reads mainnet and rewrites these numbers |`,
-      `| The reviews are real | none were run: [docs/security-reviews.md](docs/security-reviews.md) says so and lists what the tests cover |`,
+      `| What a review found | one self-review, by the AI tool that helped write the code: no way found to take a deposit, six limits written down. Nobody independent has reviewed it ([docs/security-reviews.md](docs/security-reviews.md)) |`,
     ].join("\n"),
 
   numbers: () =>
@@ -424,6 +433,20 @@ const blocks: Record<string, () => string> = {
           `${n("exposure.under_1k")} of them with under $1,000, wait for borrowers to repay. Borrowers cannot take the reserve past its 90% cap, so above 90% it is depositors leaving (or, slowly, accrued interest) that moves it.`,
       ``,
       `[Method, every address and amount](analysis/exposure/RESULT.md).`,
+    ].join("\n");
+  },
+
+  spells: () => {
+    const s = JSON.parse(readFileSync(spellsPath, "utf8"));
+    const at = (iso: string) => iso.slice(0, 16).replace("T", " ");
+    const link = (n: number) => `[${n}](${PUBLIC_EXPLORER}/ledger/${n})`;
+    return [
+      `| 99% or more from (UTC) | until | minutes | lent out just before | least cash free | supplied |`,
+      `|---|---|---|---|---|---|`,
+      ...s.spells.map(
+        (x: any) =>
+          `| ${at(x.from_at)}, ledger ${link(x.from_ledger)} | ${at(x.until_at)}, ledger ${link(x.until_ledger)} | ${x.minutes} | ${pct(x.util_before_bps, 2)} | $${x.lowest_free_usdc.toFixed(2)} | ${usdWhole(x.supplied_usdc)} |`,
+      ),
     ].join("\n");
   },
 

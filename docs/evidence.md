@@ -89,15 +89,15 @@ waits for borrowers to repay.
 
 <!-- facts:begin mainnet -->
 The live mainnet pool that Varial Earn deposits into, read at mainnet ledger
-[66240684](https://stellar.expert/explorer/public/ledger/66240684) on 2026-12-28 21:55 UTC
+[66241086](https://stellar.expert/explorer/public/ledger/66241086) on 2026-12-28 22:29 UTC
 (`npm run evidence` regenerates this table; `npm run snapshot` prints the same reads):
 
 | [Fixed v2.1](https://stellar.expert/explorer/public/contract/CBAKAZUEJBAFA2DCGBRS2WKJT3FNIMJBHTFL76AY7XMAVEINQNNIQWAO) USDC reserve | value |
 |---|---|
-| supplied | $27.90M |
+| supplied | $27.92M |
 | borrowed | $23.80M |
-| free to withdraw | $4.09M |
-| utilization | 85.3% (borrow cap 90%) |
+| free to withdraw | $4.12M |
+| utilization | 85.2% (borrow cap 90%) |
 | backstop queued for withdrawal | 6.4% |
 | pool status | active |
 <!-- facts:end -->
@@ -119,6 +119,34 @@ So one depositor holds more than all the free cash. If it leaves first, the othe
 
 [Method, every address and amount](../analysis/exposure/RESULT.md).
 <!-- facts:end -->
+
+### When it ran dry
+
+The same pool, while it was small, spent these spells at 99% or more:
+
+<!-- facts:begin spells -->
+| 99% or more from (UTC) | until | minutes | lent out just before | least cash free | supplied |
+|---|---|---|---|---|---|
+| 2026-11-02 07:36, ledger [65263838](https://stellar.expert/explorer/public/ledger/65263838) | 2026-11-02 12:09, ledger [65267114](https://stellar.expert/explorer/public/ledger/65267114) | 273 | 89.03% | $0.01 | $46,495 |
+| 2026-11-02 12:38, ledger [65267470](https://stellar.expert/explorer/public/ledger/65267470) | 2026-11-02 13:02, ledger [65267754](https://stellar.expert/explorer/public/ledger/65267754) | 23.7 | 95.47% | $0.00 | $41,884 |
+| 2026-11-10 15:28, ledger [65407688](https://stellar.expert/explorer/public/ledger/65407688) | 2026-11-10 15:54, ledger [65408007](https://stellar.expert/explorer/public/ledger/65408007) | 26.6 | 95.99% | $260.71 | $42,482 |
+| 2026-11-10 22:03, ledger [65412432](https://stellar.expert/explorer/public/ledger/65412432) | 2026-11-10 23:31, ledger [65413486](https://stellar.expert/explorer/public/ledger/65413486) | 87.8 | 94.97% | $162.28 | $40,996 |
+| 2026-11-30 14:29, ledger [65752570](https://stellar.expert/explorer/public/ledger/65752570) | 2026-11-30 14:29, ledger [65752579](https://stellar.expert/explorer/public/ledger/65752579) | 0.8 | 89.98% | $90.02 | $36,833 |
+| 2026-12-03 06:51, ledger [65798913](https://stellar.expert/explorer/public/ledger/65798913) | 2026-12-03 09:55, ledger [65801121](https://stellar.expert/explorer/public/ledger/65801121) | 184 | 89.96% | $58.69 | $53,450 |
+| 2026-12-03 11:15, ledger [65802082](https://stellar.expert/explorer/public/ledger/65802082) | 2026-12-03 11:23, ledger [65802177](https://stellar.expert/explorer/public/ledger/65802177) | 7.9 | 98.64% | $0.02 | $53,154 |
+| 2026-12-04 20:10, ledger [65825779](https://stellar.expert/explorer/public/ledger/65825779) | 2026-12-04 20:10, ledger [65825782](https://stellar.expert/explorer/public/ledger/65825782) | 0.3 | 84.16% | $0.01 | $52,783 |
+| 2026-12-06 12:10, ledger [65854575](https://stellar.expert/explorer/public/ledger/65854575) | 2026-12-06 12:11, ledger [65854589](https://stellar.expert/explorer/public/ledger/65854589) | 1.2 | 83.72% | $208.54 | $52,722 |
+| 2026-12-06 12:19, ledger [65854681](https://stellar.expert/explorer/public/ledger/65854681) | 2026-12-06 13:11, ledger [65855301](https://stellar.expert/explorer/public/ledger/65855301) | 51.7 | 83.72% | $416.83 | $52,931 |
+<!-- facts:end -->
+
+This shows that the cash in this pool has run out, several times. It does not
+show that a guard would have helped: where the "just before" column is under
+90%, a single ledger took the pool past the line and past 99% together, and a
+90% order had nothing to act on. A lower line gives more warning. We also have
+not shown that anyone was refused in these spells; the
+[second kill test](../killtests/varial-pool/README.md) asks that question.
+
+### What moves it past 90%
 
 Borrowers cannot push utilization past the 90% cap. Above 90%, it rises
 only as lenders leave (and slowly as interest accrues on the loans). A guard
