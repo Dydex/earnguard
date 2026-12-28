@@ -189,6 +189,8 @@ h1 { font-size: clamp(38px, 5.4vw, 62px); line-height: 1.03; letter-spacing: -0.
 .step h3 { font-size: 14.5px; font-weight: 620; letter-spacing: -0.005em; }
 .step p { margin: 3px 0 0; font-size: 13px; color: var(--muted); }
 .step .btn { margin-top: 1px; }
+.step .toggle { margin-top: 10px; }
+.step p.fine { font-size: 12px; opacity: 0.8; }
 .step.current { border-color: rgba(46, 230, 166, 0.45); background: rgba(46, 230, 166, 0.05); }
 .step.current::before { border-color: var(--safe); color: var(--safe); }
 .step.current .btn { background: var(--safe); color: var(--safe-ink); border-color: var(--safe); }

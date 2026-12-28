@@ -160,6 +160,8 @@
               <div class="step-body">
                 <h3>Sign the exit order</h3>
                 <p>One signature, held by the keeper. It can only send your USDCx to you.</p>
+                <label class="toggle"><input type="checkbox" id="t-ladder" /><span class="knob" aria-hidden="true"></span> sign a ladder: a third, a third, then the rest</label>
+                <p class="fine">When free cash is short, Blend refuses a withdrawal of everything, but a smaller rung can still get out.</p>
               </div>
               <button class="btn sm" disabled>Sign</button>
             </li>
@@ -213,7 +215,7 @@
             <ul>
               <li><span>user</span><b>you</b><i class="lock" title="fixed by your signature"></i></li>
               <li><span>pool</span><b>this Blend pool</b><i class="lock" title="fixed by your signature"></i></li>
-              <li><span>amount</span><b>all of it</b><i class="lock" title="fixed by your signature"></i></li>
+              <li><span>amount</span><b>all of it, or one rung</b><i class="lock" title="fixed by your signature"></i></li>
             </ul>
             <div class="node child">
               <span class="fn">BlendPool.submit</span>

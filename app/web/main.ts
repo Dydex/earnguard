@@ -283,6 +283,8 @@ interface ExitRecord {
   at: string;
   text: string;
   hash?: string;
+  total?: number; // USDCx out across a ladder's rungs
+  count?: number; // transactions in that total
 }
 const scope = (kind: string, user: string) => `earnguard.${kind}.${user}.${cfg.contracts.guard}`;
 const loadJson = <T>(k: string, d: T): T => {
@@ -293,10 +295,14 @@ const loadJson = <T>(k: string, d: T): T => {
     return d;
   }
 };
-const loadOrder = (user: string) => {
-  const s = localStorage.getItem(scope("order", user));
-  return s && s.startsWith("{") ? JSON.parse(s) : null;
+// One order, or a ladder of them (smallest first, the last one for
+// everything). Older pages stored a single order object.
+const loadOrders = (user: string): any[] => {
+  const s = loadJson<any>(scope("order", user), null);
+  return Array.isArray(s) ? s : s ? [s] : [];
 };
+const saveOrders = (user: string, orders: any[]) =>
+  orders.length ? localStorage.setItem(scope("order", user), JSON.stringify(orders)) : localStorage.removeItem(scope("order", user));
 const loadLog = (user: string) => loadJson<LogLine[]>(scope("log", user), []);
 const loadTxs = (user: string) => loadJson<Partial<Record<Step, string>>>(scope("tx", user), {});
 const loadExit = (user: string) => loadJson<ExitRecord | null>(scope("exit", user), null);
@@ -315,17 +321,30 @@ let keeping = false;
 async function keeperTick() {
   if (!wallet || keeping) return;
   const user = wallet.address;
-  const order = loadOrder(user);
-  if (!order) return;
+  const orders = loadOrders(user);
+  if (!orders.length) return;
   keeping = true;
   try {
+    // The keeper tries the next rung only; the guard keeps the policy armed
+    // until the position is empty, so each rung can fire in turn.
+    const { rung: _r, rungs: _n, ...order } = orders[0];
     const r = await api("/api/keeper", { order });
-    note(user, r.text, r.hash);
+    const rung = orders.length > 1 || orders[0].rung ? `rung ${orders[0].rung ?? 1} of ${orders[0].rungs ?? 1}: ` : "";
+    note(user, rung + r.text, r.hash);
     if (r.status === "exited") {
-      localStorage.setItem(scope("exit", user), JSON.stringify({ at: new Date().toISOString(), text: r.text, hash: r.hash }));
-      toast("ok", "The keeper fired your exit", r.text, r.hash ? `${cfg.explorer}/tx/${r.hash}` : undefined);
-    }
-    if (r.done) localStorage.removeItem(scope("order", user));
+      const prev = (orders[0].rung ?? 1) > 1 ? loadExit(user) : null;
+      const amount = Number(/exited ([\d.]+) USDCx/.exec(r.text)?.[1] ?? 0);
+      const rec: ExitRecord = {
+        at: new Date().toISOString(),
+        text: rung + r.text,
+        hash: r.hash,
+        total: (prev?.total ?? 0) + amount,
+        count: (prev?.count ?? 0) + 1,
+      };
+      localStorage.setItem(scope("exit", user), JSON.stringify(rec));
+      toast("ok", rung ? `The keeper fired ${rung.slice(0, -2)}` : "The keeper fired your exit", r.text, r.hash ? `${cfg.explorer}/tx/${r.hash}` : undefined);
+      saveOrders(user, orders.slice(1));
+    } else if (r.done) saveOrders(user, []);
   } catch (e) {
     note(user, `keeper error: ${(e as Error).message}`);
   } finally {
@@ -364,7 +383,7 @@ async function me(): Promise<Me | null> {
     chain.view<any>(pool.id, poolSpec, "get_positions", { address: wallet.address }, wallet.address).catch(() => null),
     chain.view<any>(guard.id, guardSpec, "policy", { user: wallet.address, pool: pool.id }, wallet.address).catch(() => null),
   ]);
-  const orderSent = !!loadOrder(wallet.address) && !!policy;
+  const orderSent = loadOrders(wallet.address).length > 0 && !!policy;
   return { exists, trusts: t, usdc, collateral: collateralOf(positions), policy: policy ?? null, orderSent };
 }
 
@@ -430,10 +449,12 @@ function renderMoney(m: Me | null) {
   const wasHidden = banner.hidden;
   banner.hidden = !out;
   if (out && exit) {
-    const amount = /exited ([\d.]+) USDCx/.exec(exit.text)?.[1];
+    const amount = exit.total ? exit.total.toFixed(2) : /exited ([\d.]+) USDCx/.exec(exit.text)?.[1];
+    const n = exit.count ?? 1;
     banner.innerHTML =
-      `<b>You're out.</b> ${amount ? `${amount} USDCx` : "Your deposit"} went back to your wallet in one transaction, ` +
-      `submitted by the keeper, who also paid the fee.${exit.hash ? ` <a href="${cfg.explorer}/tx/${exit.hash}" target="_blank" rel="noopener">view exit ↗</a>` : ""}`;
+      `<b>You're out.</b> ${amount ? `${amount} USDCx` : "Your deposit"} went back to your wallet in ` +
+      (n > 1 ? `${n} transactions, one per rung of your ladder, submitted by the keeper, who also paid the fees.` : `one transaction, submitted by the keeper, who also paid the fee.`) +
+      `${exit.hash ? ` <a href="${cfg.explorer}/tx/${exit.hash}" target="_blank" rel="noopener">view exit ↗</a>` : ""}`;
     if (wasHidden) {
       banner.classList.remove("show");
       void banner.offsetWidth;
@@ -573,19 +594,34 @@ const actions: Record<Step, () => Promise<string | void>> = {
   async sign() {
     const w = wallet!;
     const latest = (await chain.server.getLatestLedger()).sequence;
-    const order = await signExitOrder({
-      guard,
-      pool,
-      user: w.address,
-      asset: cfg.assets.usdc,
-      collateral: WITHDRAW_ALL,
-      supply: 0n,
-      validUntilLedger: latest + 17_280 * 30,
-      networkPassphrase: cfg.passphrase,
-      signer: async (preimage) => ({ signature: await w.signAuth(preimage.toXDR("base64")), publicKey: w.address }),
-    });
-    localStorage.setItem(scope("order", w.address), JSON.stringify(order));
-    note(w.address, "signed an exit order; this page hands it to the keeper every 6 s");
+    // A ladder: a third, a third, then whatever is left. When free cash is
+    // short, a smaller rung can still get through where "everything" would be
+    // refused. Amounts are in deposit tokens, so a third is about a third.
+    const ladder = $<HTMLInputElement>("#t-ladder").checked;
+    const held = ladder ? (await me())?.collateral ?? 0n : 0n;
+    const amounts = ladder && held >= 3n ? [held / 3n, held / 3n, WITHDRAW_ALL] : [WITHDRAW_ALL];
+    const orders = [];
+    for (const [i, collateral] of amounts.entries()) {
+      const order = await signExitOrder({
+        guard,
+        pool,
+        user: w.address,
+        asset: cfg.assets.usdc,
+        collateral,
+        supply: 0n,
+        validUntilLedger: latest + 17_280 * 30,
+        networkPassphrase: cfg.passphrase,
+        signer: async (preimage) => ({ signature: await w.signAuth(preimage.toXDR("base64")), publicKey: w.address }),
+      });
+      orders.push(amounts.length > 1 ? { ...order, rung: i + 1, rungs: amounts.length } : order);
+    }
+    saveOrders(w.address, orders);
+    note(
+      w.address,
+      orders.length > 1
+        ? `signed a ladder of ${orders.length} exit orders; this page hands them to the keeper every 6 s`
+        : "signed an exit order; this page hands it to the keeper every 6 s",
+    );
   },
 };
 
