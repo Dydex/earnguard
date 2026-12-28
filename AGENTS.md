@@ -19,6 +19,8 @@ is spent. Exit code 0.
 
 ```sh
 npm run snapshot    # read-only guard check against the live mainnet pool
+npm run attack      # misuse real signed orders on the live guard (simulated, no keys)
+npm run test:keeper # unit tests of the hosted keeper's watch loop
 npm run typecheck   # tsc over scripts/ and keeper/
 cargo test          # contract tests, needs Rust + wasm32v1-none target for builds
 npm run build:contracts   # rebuild artifacts/*.wasm

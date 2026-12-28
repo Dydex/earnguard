@@ -12,6 +12,7 @@
 //   git.*        the repository history
 //   demo.*       the recorded testnet run (deployments/testnet.json, written by npm run demo)
 //   playground.* deployments/playground.json and the live URL
+//   attacks.*    analysis/attacks.json (npm run attack -- --save)
 //   killtest.*   killtests/refused-withdrawals/results/summary.json
 //
 // README blocks between <!-- facts:begin NAME --> and <!-- facts:end --> are
@@ -165,6 +166,15 @@ if (!offline) {
   }
 }
 
+// ---------------------------------------------------------------- attacks on signed orders
+
+const atkPath = root("analysis/attacks.json");
+const atk = JSON.parse(readFileSync(atkPath, "utf8"));
+if (atk.guard !== pg.contracts.guard) throw new Error("analysis/attacks.json is for another guard: run scripts/attack-targets.ts, then npm run attack -- --save");
+for (const [k, v] of [["total", atk.attacks], ["refused", atk.refused], ["control", atk.control], ["at", atk.at]] as [string, string | number | boolean][]) {
+  put(`attacks.${k}`, v, "analysis/attacks.json (npm run attack -- --save: simulations against the live testnet guard)");
+}
+
 // ---------------------------------------------------------------- kill test
 
 const ktPath = root("killtests/refused-withdrawals/results/summary.json");
@@ -237,31 +247,22 @@ const ledgerLink = (key: string) => `[${get(key)}](${PUBLIC_EXPLORER}/ledger/${g
 const blocks: Record<string, () => string> = {
   headline: () =>
     [
-      `On testnet, running Blend's mainnet contract bytes, a guarded depositor got`,
-      `${get("demo.alice_usdc_after_exit")} USDCx back the moment utilization crossed her 90% line`,
-      `(${txLink("demo.tx.keeper_exit_alice")}), and her unguarded twin's withdrawal, signed at the same`,
-      `moment, was refused on chain by Blend with error ${get("demo.bob_refusal_code")} (${txLink("demo.tx.bob_withdraw_refused")}).`,
-      `The pool behind Varial Earn holds ${money(get("mainnet.usdc_supplied"))} of USDC at`,
-      `${pct(get("mainnet.util_bps"))} utilization today${
-        has("exposure.k_largest_exceed_free") && get("exposure.k_largest_exceed_free") === 1
-          ? `, and one depositor holds ${usdM(get("exposure.top1_usdc"))} of it, more than the ${usdM(get("exposure.usdc_free"))} free ([scan](analysis/exposure/RESULT.md)).`
-          : "."
-      }`,
+      `- **It works, on testnet:** a guarded depositor got ${get("demo.alice_usdc_after_exit")} USDCx back when the pool crossed her 90% line (${txLink("demo.tx.keeper_exit_alice")}). An unguarded depositor who signed a withdrawal at the same moment was refused by Blend, error ${get("demo.bob_refusal_code")} (${txLink("demo.tx.bob_withdraw_refused")}). The pool runs Blend's mainnet contract code.`,
       ...(has("fork.exit_util_bps")
         ? [
-            `In a local replay of that pool's real mainnet state, the guard took a real depositor out at ${pct(get("fork.exit_util_bps"), 2)}`,
-            `and Blend refused a same-size depositor without one, error ${get("fork.twin_refused_code")} ([fork test](contracts/earn-guard/tests/mainnet_fork.rs)).`,
+            `- **It works on mainnet's real state:** in a local replay, the guard took a real depositor's position out at ${pct(get("fork.exit_util_bps"), 2)}, and Blend refused a same-size depositor without one ([fork test](contracts/earn-guard/tests/mainnet_fork.rs)).`,
           ]
         : []),
-      ...(has("yieldblox.cross_free")
+      `- **Why it matters:** the pool behind Varial Earn holds ${money(get("mainnet.usdc_supplied"))} of USDC, ${pct(get("mainnet.util_bps"))} of it lent out.${
+        has("exposure.k_largest_exceed_free") && get("exposure.k_largest_exceed_free") === 1
+          ? ` One depositor holds ${usdM(get("exposure.top1_usdc"))}, more than the ${usdM(get("exposure.usdc_free"))} that was free when we scanned it ([scan](analysis/exposure/RESULT.md)).`
+          : ""
+      }`,
+      ...(has("killtest.verdict")
         ? [
-            `On mainnet in February, the YieldBlox USDC reserve crossed 90% with ${usdWhole(get("yieldblox.cross_free"))} still free,`,
-            `${get("yieldblox.minutes_line_to_99")} minutes before it was down to ${usdWhole(get("yieldblox.lowest_free"))} behind ${usdM(get("yieldblox.lowest_free_supplied"))} of deposits ([timeline](analysis/exposure/yieldblox/RESULT.md)).`,
+            `- **What we did not find:** a mainnet victim. We looked for refused withdrawals after February's YieldBlox drain and found **${get("killtest.stress.refused_1207")} in ${get("killtest.stress.withdraws")}**, so our own [kill test](killtests/refused-withdrawals/RESULT.md) says ${get("killtest.verdict")}. Wallets that simulate first would hide a refusal, but we cannot show that.`,
           ]
         : []),
-      has("killtest.verdict")
-        ? `No withdrawal was refused on chain in those hours, likely because wallets simulate first: the [kill test](killtests/refused-withdrawals/RESULT.md) found **${get("killtest.stress.refused_1207")} refusals in ${get("killtest.stress.withdraws")} withdrawals**.`
-        : `The [kill test](killtests/refused-withdrawals/README.md) over the YieldBlox drain has not finished yet.`,
     ].join("\n"),
 
   glance: () =>
@@ -281,12 +282,13 @@ const blocks: Record<string, () => string> = {
     [
       `| To check | Do this |`,
       `|---|---|`,
-      `| You want to see it first | demo video: planned, not recorded yet. Until then, the live app below shows the same flow in about two minutes. |`,
+      `| You want to see it first | the live app shows the whole flow in about two minutes; the demo video is not recorded yet |`,
       `| It's deployed | guard ${contractLink("playground.guard")} (live app) and ${contractLink("demo.guard")} (recorded run), both running \`artifacts/earn_guard.wasm\` (sha256 \`${String(get("wasm.guard.sha256")).slice(0, 16)}…\`, compared against testnet: ${["playground", "demo"].map((l) => `${l} ${get(`wasm.guard.${l}_matches_repo`) ? "✓" : "✗"}`).join(", ")}). \`npm run build:contracts\` rebuilds it; CI compares the rebuilt bytes. |`,
       `| The mechanism fires | keeper exit ${txLink("demo.tx.keeper_exit_alice")} and the twin's refusal ${txLink("demo.tx.bob_withdraw_refused")} |`,
-      `| Try it yourself | open ${get("playground.url")}, click *Use a burner key*, run the five steps, then press **92%**: the keeper log shows your USDCx coming back |`,
+      `| Try it yourself | open ${get("playground.url")}, click *Use a burner key*, run the five steps, close the tab if you like, then press **92%**: the hosted keeper sends your USDCx back |`,
+      `| The keeper cannot misuse an order | \`npm run attack\`, or *Run every attack* on the live app: ${get("attacks.refused")} of ${get("attacks.total")} attacks with real signed orders refused by the live contracts with the expected error; the unchanged order ${get("attacks.control") ? "goes through" : "did **not** go through"} (simulated ${day(get("attacks.at"))}, nothing sent) |`,
       `| It works on mainnet's real state | \`npm run fork\`: Blend's deployed code and real positions, copied from mainnet ledger ${ledgerLink("fork.ledger")}, run locally with the guard ([what happens](#the-first-case)) |`,
-      `| It keeps working | the [canary workflow](.github/workflows/canary.yml) runs a two-rung guarded exit on the live app every 30 minutes, through its public API |`,
+      `| It keeps working | the [canary workflow](.github/workflows/canary.yml) hands a two-rung order to the live app's keeper, starts a run, and only watches the chain. Scheduled twice an hour; GitHub often runs schedules late ([every run](https://github.com/Dydex/earnguard/actions/workflows/canary.yml)) |`,
       `| Tests pass | \`cargo test\` (${get("tests.passed")} tests, one of them the mainnet fork; the trip rule is checked over 14,112 edge combinations) |`,
       `| The evidence reproduces | \`npm run demo\` replays the whole run on testnet; \`npm run evidence\` re-reads mainnet and rewrites every number in this README |`,
       `| The reviews are real | none were run: [docs/security-reviews.md](docs/security-reviews.md) says so and lists what the tests cover |`,

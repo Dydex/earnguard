@@ -19,14 +19,17 @@ utilization level, at a backstop withdrawal queue level, or when the pool goes
 on ice) and signs one Soroban authorization entry for a withdrawal to
 themselves. Any keeper can submit it. The guard contract re-reads the pool in
 the same transaction and refuses unless the policy has tripped; the signature
-fixes the amount and the recipient, and the order works once.
+fixes the amount and the recipient, and the order works once. The live app's
+keeper holds the order and watches the pool, so the depositor can close the
+page. Anyone can try to misuse real signed orders on the same page.
 
 ## How it was built
 
 Soroban contract in Rust (soroban-sdk 25), tested against Blend's real v2
 wasm, which is byte-identical to the mainnet v2.1 contracts. A TypeScript
 keeper and order builder on @stellar/stellar-sdk 17. A one-command testnet
-demo. A web playground (Vite) whose API runs as one Vercel function. A facts
+demo. A web playground (Vite) on Vercel, whose keeper holds each order as a
+queue message and retries it until it fires. A facts
 file and evidence writer that regenerate every number in the README from the
 chain.
 

@@ -3,26 +3,27 @@
 **Stop-loss orders for Blend deposits on Stellar: sign once, and when the pool
 runs short of cash a keeper sends your deposit back to your own wallet.**
 
-[Live app](https://earnguard.vercel.app) · [Mainnet fork test](contracts/earn-guard/tests/mainnet_fork.rs) · [Depositor scan](analysis/exposure/RESULT.md) · [SDK](sdk/README.md) · [Security reviews](docs/security-reviews.md) · [Kill test](killtests/refused-withdrawals/README.md) · [Facts file](facts.json) · Demo video: planned, not recorded yet
+**[Live app](https://earnguard.vercel.app)** · [Try to break it](https://earnguard.vercel.app/#break) · [Mainnet fork test](contracts/earn-guard/tests/mainnet_fork.rs) · [Depositor scan](analysis/exposure/RESULT.md) · [SDK](sdk/README.md) · [Security reviews](docs/security-reviews.md) · [Kill test](killtests/refused-withdrawals/README.md) · [Facts file](facts.json) · Demo video: not recorded yet
 
-A depositor sets when they want out (utilization, the backstop's withdrawal
-queue, or the pool going on ice) and signs one Soroban authorization entry.
-Any keeper can submit it, but the guard re-reads the pool in the same
-transaction and refuses unless a condition is met, and the money can only go
-to the depositor.
+<img src="docs/exit.png" width="560" alt="The live app after a run: the testnet pool is at about 92% utilization, 0.00 USDCx is left in the pool, 100.00 USDCx is back in the wallet, and the keeper log shows the exit">
+
+**For judges, about three minutes, no wallet and nothing to install:**
+
+1. Open the [live app](https://earnguard.vercel.app/#play) and press **Autopilot**. A test key deposits, sets a 90% line, signs one exit order and starts a run. The deposit comes back on its own.
+2. Press **[Run every attack](https://earnguard.vercel.app/#break)**. You are the keeper, holding real signed orders. Try to steal, resize or replay them.
+3. Or do step 1 by hand, close the tab after signing, start the run from another window, and come back.
+
+You set when you want out: how much of the pool is lent out, how much of its
+backstop is queued to leave, or the pool being put on ice. You sign one
+Soroban authorization entry. Any keeper can submit it, but the guard re-reads
+the pool in the same transaction and refuses unless your condition is met, and
+the money can only go to you.
 
 <!-- facts:begin headline -->
-On testnet, running Blend's mainnet contract bytes, a guarded depositor got
-50.00 USDCx back the moment utilization crossed her 90% line
-([`e52123ed…9479`](https://stellar.expert/explorer/testnet/tx/e52123ed804533e28a3fec413564e8dea43e11b493f862e12750c6d856fd9479)), and her unguarded twin's withdrawal, signed at the same
-moment, was refused on chain by Blend with error 1207 ([`63fe6e72…f3be`](https://stellar.expert/explorer/testnet/tx/63fe6e724a477cacd9dc21a9a91f147b436043088790b8a99b5e0280875af3be)).
-The pool behind Varial Earn holds $27.71M of USDC at
-85.9% utilization today, and one depositor holds $13.86M of it, more than the $3.92M free ([scan](analysis/exposure/RESULT.md)).
-In a local replay of that pool's real mainnet state, the guard took a real depositor out at 90.09%
-and Blend refused a same-size depositor without one, error 1207 ([fork test](contracts/earn-guard/tests/mainnet_fork.rs)).
-On mainnet in February, the YieldBlox USDC reserve crossed 90% with $456,300 still free,
-79 minutes before it was down to $22 behind $7.02M of deposits ([timeline](analysis/exposure/yieldblox/RESULT.md)).
-No withdrawal was refused on chain in those hours, likely because wallets simulate first: the [kill test](killtests/refused-withdrawals/RESULT.md) found **0 refusals in 223 withdrawals**.
+- **It works, on testnet:** a guarded depositor got 50.00 USDCx back when the pool crossed her 90% line ([`e52123ed…9479`](https://stellar.expert/explorer/testnet/tx/e52123ed804533e28a3fec413564e8dea43e11b493f862e12750c6d856fd9479)). An unguarded depositor who signed a withdrawal at the same moment was refused by Blend, error 1207 ([`63fe6e72…f3be`](https://stellar.expert/explorer/testnet/tx/63fe6e724a477cacd9dc21a9a91f147b436043088790b8a99b5e0280875af3be)). The pool runs Blend's mainnet contract code.
+- **It works on mainnet's real state:** in a local replay, the guard took a real depositor's position out at 90.09%, and Blend refused a same-size depositor without one ([fork test](contracts/earn-guard/tests/mainnet_fork.rs)).
+- **Why it matters:** the pool behind Varial Earn holds $27.77M of USDC, 85.7% of it lent out. One depositor holds $13.86M, more than the $3.92M that was free when we scanned it ([scan](analysis/exposure/RESULT.md)).
+- **What we did not find:** a mainnet victim. We looked for refused withdrawals after February's YieldBlox drain and found **0 in 223**, so our own [kill test](killtests/refused-withdrawals/RESULT.md) says FAIL. Wallets that simulate first would hide a refusal, but we cannot show that.
 <!-- facts:end -->
 
 Status, 2026-12-28: testnet only. The guard is not deployed on mainnet, it
@@ -33,12 +34,13 @@ has no outside users yet, and no review round has been run.
 <!-- facts:begin verify -->
 | To check | Do this |
 |---|---|
-| You want to see it first | demo video: planned, not recorded yet. Until then, the live app below shows the same flow in about two minutes. |
+| You want to see it first | the live app shows the whole flow in about two minutes; the demo video is not recorded yet |
 | It's deployed | guard [`CAPOQX6G…QKIG`](https://stellar.expert/explorer/testnet/contract/CAPOQX6GJBOBDJSEXINZ7DEHV2ISYTTKSON6FWZ2FMJERN4YMQTUQKIG) (live app) and [`CCLTEJO6…3TRZ`](https://stellar.expert/explorer/testnet/contract/CCLTEJO6ZR4JSYOJB664EBKO3ZAHMHER2UGWHTWHNXHEJZQRFAQ63TRZ) (recorded run), both running `artifacts/earn_guard.wasm` (sha256 `8e1d623ddb5ff8c5…`, compared against testnet: playground ✓, demo ✓). `npm run build:contracts` rebuilds it; CI compares the rebuilt bytes. |
 | The mechanism fires | keeper exit [`e52123ed…9479`](https://stellar.expert/explorer/testnet/tx/e52123ed804533e28a3fec413564e8dea43e11b493f862e12750c6d856fd9479) and the twin's refusal [`63fe6e72…f3be`](https://stellar.expert/explorer/testnet/tx/63fe6e724a477cacd9dc21a9a91f147b436043088790b8a99b5e0280875af3be) |
-| Try it yourself | open https://earnguard.vercel.app, click *Use a burner key*, run the five steps, then press **92%**: the keeper log shows your USDCx coming back |
+| Try it yourself | open https://earnguard.vercel.app, click *Use a burner key*, run the five steps, close the tab if you like, then press **92%**: the hosted keeper sends your USDCx back |
+| The keeper cannot misuse an order | `npm run attack`, or *Run every attack* on the live app: 8 of 8 attacks with real signed orders refused by the live contracts with the expected error; the unchanged order goes through (simulated 2026-12-28, nothing sent) |
 | It works on mainnet's real state | `npm run fork`: Blend's deployed code and real positions, copied from mainnet ledger [66233902](https://stellar.expert/explorer/public/ledger/66233902), run locally with the guard ([what happens](#the-first-case)) |
-| It keeps working | the [canary workflow](.github/workflows/canary.yml) runs a two-rung guarded exit on the live app every 30 minutes, through its public API |
+| It keeps working | the [canary workflow](.github/workflows/canary.yml) hands a two-rung order to the live app's keeper, starts a run, and only watches the chain. Scheduled twice an hour; GitHub often runs schedules late ([every run](https://github.com/Dydex/earnguard/actions/workflows/canary.yml)) |
 | Tests pass | `cargo test` (21 tests, one of them the mainnet fork; the trip rule is checked over 14,112 edge combinations) |
 | The evidence reproduces | `npm run demo` replays the whole run on testnet; `npm run evidence` re-reads mainnet and rewrites every number in this README |
 | The reviews are real | none were run: [docs/security-reviews.md](docs/security-reviews.md) says so and lists what the tests cover |
@@ -54,7 +56,7 @@ has no outside users yet, and no review round has been run.
 - **Tests:** 21 passing, 0 failing (`cargo test`; 19 on the guard, run against Blend's real v2 wasm)
 - **Security:** no review round, no paid audit ([docs/security-reviews.md](docs/security-reviews.md))
 - **Partners:** Blend (protocol the guard acts on) and Varial Earn (the pool it targets) are named, not partners. No partner integrations.
-- **Built:** all code written from 2026-12-24 (first commit `08f9441`), inside the window; 77 commits on 2026-12-24, 2026-12-27, 2026-12-28
+- **Built:** all code written from 2026-12-24 (first commit `08f9441`), inside the window; 83 commits on 2026-12-24, 2026-12-27, 2026-12-28
 - **Toolchain:** Rust 1.100.1 (rust-toolchain.toml), soroban-sdk 25, Node ≥ 22.18, @stellar/stellar-sdk 17
 <!-- facts:end -->
 
@@ -146,15 +148,15 @@ waits for borrowers to repay.
 
 <!-- facts:begin mainnet -->
 The live mainnet pool that Varial Earn deposits into, read at mainnet ledger
-[66234164](https://stellar.expert/explorer/public/ledger/66234164) on 2026-12-28 12:51 UTC
+[66235833](https://stellar.expert/explorer/public/ledger/66235833) on 2026-12-28 15:11 UTC
 (`npm run evidence` regenerates this table; `npm run snapshot` prints the same reads):
 
 | [Fixed v2.1](https://stellar.expert/explorer/public/contract/CBAKAZUEJBAFA2DCGBRS2WKJT3FNIMJBHTFL76AY7XMAVEINQNNIQWAO) USDC reserve | value |
 |---|---|
-| supplied | $27.71M |
+| supplied | $27.77M |
 | borrowed | $23.80M |
-| free to withdraw | $3.91M |
-| utilization | 85.9% (borrow cap 90%) |
+| free to withdraw | $3.97M |
+| utilization | 85.7% (borrow cap 90%) |
 | backstop queued for withdrawal | 6.6% |
 | pool status | active |
 <!-- facts:end -->
@@ -330,6 +332,8 @@ npm run demo          # deploys everything fresh on testnet and plays the scenar
 npm run snapshot      # read-only: the guard's formula against the live mainnet pool
 cargo test            # contract tests against Blend's real v2 wasm (needs Rust)
 npm run typecheck
+npm run test:keeper   # the hosted keeper's watch loop
+npm run attack        # try to misuse real signed orders on the live guard (simulated)
 npm run evidence      # re-read mainnet and rewrite every number in this README
 ```
 
@@ -367,11 +371,17 @@ connect Freighter on testnet) and go through the five steps: set up, get
 USDCx, deposit, arm, sign. Then push borrower demand to 85%, where the
 keeper holds, and to 92%, where your USDCx comes back.
 
-Your browser keeps the signed exit order and posts it to `/api/keeper`
-every few seconds while the page is open. The server's keeper account
-submits it once the guard says the pool has tripped. The server never sees
-your key: deposits, policies and exit orders are signed in the browser.
-`npm run keeper` runs the same loop headless over a folder of orders.
+Your browser hands the signed exit order to the hosted keeper once, and you
+can close the page. The keeper ([app/watch.ts](app/watch.ts)) checks the pool
+about every 10 seconds for the first 15 minutes, then less often (every 15
+minutes at most after a day), and submits the order once the guard says the
+pool has tripped. The page learns about the exit from the guard's events on
+chain, not from the server. The server never sees your key: deposits, policies
+and exit orders are signed in the browser. `npm run keeper` runs a keeper of
+your own over a folder of orders.
+
+The pool is shared. A run is set back to calm after about four minutes, unless
+someone has moved the pool since.
 
 On first start the local server deploys its own Blend stack and keeps the
 deployer, borrower and keeper keys in `.playground/state.json`. These are
@@ -382,10 +392,13 @@ uses the same code with Freighter's `signTransaction` and `signAuthEntry`.
 
 #### Hosting it on Vercel
 
-The API is one stateless function ([app/core.ts](app/core.ts), entry
-[app/vercel.ts](app/vercel.ts)). `npm run vercel-build` writes Vercel's
-Build Output (`.vercel/output`): the web UI as static files and the API
-bundled into one Node function. It reads the deployment's public addresses
+`npm run vercel-build` writes Vercel's Build Output (`.vercel/output`): the
+web UI as static files and one bundle ([app/core.ts](app/core.ts), entry
+[app/vercel.ts](app/vercel.ts)) that runs as two Node functions. `api` serves
+the page. `keeper` has no public URL: each signed order is a message on
+[Vercel Queues](https://vercel.com/docs/queues), and `keeper` tries it and
+queues it again until it fires, expires or is disarmed. There is no database.
+The bundle reads the deployment's public addresses
 from [deployments/playground.json](deployments/playground.json) and three
 testnet keys from environment variables:
 
@@ -407,7 +420,8 @@ The pool is shared, so visitors see each other's stress moves.
 | [keeper/keeper.ts](keeper/keeper.ts) | the keeper: `node keeper/keeper.ts <orders-dir>` |
 | [scripts/lib/stack.ts](scripts/lib/stack.ts) | deploying Blend v2 on testnet from the wasms |
 | [scripts/mainnet-snapshot.ts](scripts/mainnet-snapshot.ts) | the live mainnet check |
-| [app/core.ts](app/core.ts), [app/web/](app/web/) | the playground: keeper, faucet and stress API (one stateless function on Vercel) and the browser UI that signs orders |
+| [app/core.ts](app/core.ts), [app/web/](app/web/) | the playground: orders, faucet and stress API, and the browser UI that signs orders |
+| [app/watch.ts](app/watch.ts), [app/attacks.ts](app/attacks.ts) | the hosted keeper's watch loop; the attacks the live app and `npm run attack` try |
 | [scripts/evidence.ts](scripts/evidence.ts) | writes [facts.json](facts.json) and every generated block in this README |
 | [killtests/refused-withdrawals](killtests/refused-withdrawals/README.md) | the mainnet kill test, its criterion and its result |
 
@@ -437,7 +451,7 @@ contracts that run the same bytes:
 | USDC | real on mainnet (read-only) | testnet uses USDCx and BLNDx issued by the demo deployer, plus COLLx as collateral in the live app; the recorded run's borrower posts testnet XLM |
 | Prices | – | an admin-set SEP-40 demo oracle ([contracts/demo-oracle](contracts/demo-oracle)); never for real funds |
 | Borrower demand | real Blend borrows and repays | one demo borrower moved by the stress buttons |
-| Keeper | real transactions, real fees | run by the playground server or `npm run keeper`; no keeper network |
+| Keeper | real transactions, real fees | one hosted keeper, ours, or your own with `npm run keeper`; no keeper network |
 | Mainnet numbers | live reads of the Fixed v2.1 pool | – |
 
 ## Limits, stated plainly
@@ -451,7 +465,9 @@ contracts that run the same bytes:
   guard keeps the policy armed until the position is empty, so the rungs
   fire in turn (`ladder_of_orders_fires_in_turn_and_disarms_when_empty`).
   Each signed order still works once: Soroban spends its nonce.
-- **Keeper liveness.** If no keeper is running, nothing happens. Anyone can
+- **Keeper liveness.** If no keeper is running, nothing happens. The live app
+  relies on one hosted keeper, and it checks an order less often the longer
+  it has been held. Anyone can
   run one, and an order is worthless to a keeper except as a service, so
   several keepers can hold the same order safely.
 - **Order lifetime.** A signed order expires at a ledger the user chooses,

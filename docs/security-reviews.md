@@ -30,6 +30,12 @@ run against Blend's real v2 wasm (`cargo test`).
 | Depositor arms against a contract posing as a Blend pool | refused, `UnknownPool` (#5): `arm` asks the Blend pool factory `is_pool` | `rejects_pools_outside_the_deployment_and_bad_thresholds` |
 | Utilization threshold outside 1–9,999 bps, backstop threshold outside 1–10,000 bps, or zero/negative amounts | refused, `BadThreshold` (#3) / `BadAmount` (#4) | `rejects_pools_outside_the_deployment_and_bad_thresholds`, `bad_amounts_rejected` |
 
+Eight attacks on real signed orders also run against the live testnet
+contracts: `npm run attack`, or *Run every attack* on the live app
+([app/attacks.ts](../app/attacks.ts)). They are simulations. A control sends
+an unchanged order the same way and must go through, so a refusal comes from
+what the attack changed.
+
 ## What the tests do not cover (stated limits)
 
 - **No keeper, no exit.** If nobody submits the order, nothing happens. The
@@ -56,5 +62,6 @@ environment variables. What a visitor can do with it:
 | Abuse | Effect | Handling |
 |---|---|---|
 | Spam the faucet | mints more test USDCx | testnet only; the issuer is a demo key |
-| Move the shared pool with the stress buttons | other visitors see the move | stated on the page and in the README |
+| Move the shared pool with the stress buttons | other visitors see the move | set back to calm after about four minutes; stated on the page and in the README |
+| Fill the hosted keeper with orders (`/api/orders`) | uses up the free queue quota | an order needs an armed policy behind it, at most 5 per request, and is checked less often as it ages; there is no rate limit |
 | Post orders to `/api/keeper` | the keeper pays a testnet fee per exit | orders must name the playground's guard and pool; the guard refuses anything not tripped and signed |
