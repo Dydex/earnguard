@@ -1,14 +1,27 @@
 # Security reviews
 
-Status, 2026-12-28: **no review round was run and there is no paid audit.**
-The entry was built in the last days of the hackathon window, under the
-"less than 48 hours" cut tier, where review rounds are optional. This file
-says so instead of leaving it out. The attack table below is what the
-contract's own tests prove; it is not a substitute for a review.
+Status, 2026-12-28: **no independent review and no paid audit.** One
+self-review was done. It was a read of the whole contract by the AI coding tool
+that also helped write it, so it can share the author's blind spots.
 
-| Round | Commit reviewed | Findings | Fixed | Stated as limits |
+| Round | Code reviewed | Findings | Fixed | Stated as limits |
 |---|---|---|---|---|
-| none | – | – | – | – |
+| Self-review, 2026-12-28 | [lib.rs](../contracts/earn-guard/src/lib.rs), the version that is live on testnet | 6 | 0 | 6 |
+
+## What the self-review found
+
+It looked for a way to send a deposit to anyone but its owner, or to fire an
+order with the pool calm, and found none. It found six limits. None is fixed:
+the contract has no upgrade function, and each fix changes the order format.
+
+| # | Finding | What it costs a depositor | Status |
+|---|---|---|---|
+| 1 | **The line can be crossed on purpose.** A lender with enough of the pool can withdraw, submit your order, and deposit again. | You are sent home early and stop earning interest. The attacker is paid nothing. | Limit, shown by `a_large_lender_can_cross_the_line_on_purpose_but_gains_nothing` |
+| 2 | **No minimum payout.** `exit` returns what Blend paid but does not compare it with a floor. After a bad-debt write-down, an order pays the reduced amount. | You may be paid out at a loss you would rather have waited on. | Limit |
+| 3 | **An order is not tied to the policy it was signed under.** If you disarm and arm again, an old order that has not been used or expired works again, under the new line. | An exit you thought was cancelled can fire. It still pays only you. | Limit: let old orders expire before arming again |
+| 4 | **The pool's code is not pinned.** When you arm, the guard checks that Blend's factory deployed the pool, not which code it runs. | None today: Blend's v2 pool wasm does not import Soroban's code-update function (`update_current_contract_wasm`), so a pool cannot replace its own code. | Limit, for any future factory |
+| 5 | **Dust keeps a policy alive.** The policy clears only when the position is exactly empty, so a ladder that leaves interest behind stays armed. | A little storage rent. Unused orders stay valid until they expire. | Limit |
+| 6 | **The keeper is not paid.** Whoever submits the order pays its fee. | If no one is willing to, nothing happens. | Limit |
 
 ## Attacks the tests cover
 
