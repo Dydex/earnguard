@@ -515,6 +515,35 @@ fn unguarded_depositor_is_trapped_guarded_twin_is_out() {
 /// When free liquidity is already short, a full exit is refused by Blend,
 /// the transaction reverts and the policy stays armed. A smaller signed
 /// tranche still gets part of the money out.
+/// Stated limit, not a defence: whoever holds enough of the pool can cross a
+/// depositor's line on purpose and then undo it. The depositor is sent home
+/// early; nobody else is paid.
+#[test]
+fn a_large_lender_can_cross_the_line_on_purpose_but_gains_nothing() {
+    let s = setup();
+    s.arm_alice();
+    s.borrow(80_000 * USDC);
+    assert_eq!(s.guard.check(&s.alice, &s.pool.address), Reason::Calm);
+
+    let move_lender = |request_type: u32| {
+        s.pool.submit(
+            &s.lender,
+            &s.lender,
+            &s.lender,
+            &vec![&s.env, req(&s.usdc.address, 12_000 * USDC, request_type)],
+        );
+    };
+    move_lender(REQUEST_WITHDRAW); // 80,000 of 88,000 is lent out: 90.9%
+    let out = s.alice_exit(WITHDRAW_ALL).unwrap();
+    move_lender(REQ_SUPPLY);
+
+    assert_eq!(out, 1_000 * USDC);
+    assert_eq!(s.usdc.balance(&s.alice), 1_000 * USDC);
+    assert_eq!(s.usdc.balance(&s.lender), 0, "nothing gained");
+    let r = s.guard.read(&s.pool.address, &s.usdc.address);
+    assert!(r.util_bps < 9_000, "calm again: {}", r.util_bps);
+}
+
 #[test]
 fn smaller_tranche_still_exits_when_liquidity_is_short() {
     let s = setup();
