@@ -1,0 +1,9 @@
+# Never upload local state, keys or build caches.
+.playground
+.env*
+target
+node_modules
+demo-out
+app/dist
+.vercel
+*.log

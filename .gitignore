@@ -9,3 +9,4 @@ demo-out/
 .playground/
 app/dist/
 .vercel/
+.env*
