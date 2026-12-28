@@ -50,7 +50,7 @@ has no outside users yet, and no review round has been run.
 - **Tests:** 17 passing, 0 failing (`cargo test`; 16 on the guard, run against Blend's real v2 wasm)
 - **Security:** no review round, no paid audit ([docs/security-reviews.md](docs/security-reviews.md))
 - **Partners:** Blend (protocol the guard acts on) and Varial Earn (the pool it targets) are named, not partners. No partner integrations.
-- **Built:** all code written from 2026-12-24 (first commit `08f9441`), inside the window; 53 commits on 2026-12-24, 2026-12-27, 2026-12-28
+- **Built:** all code written from 2026-12-24 (first commit `08f9441`), inside the window; 58 commits on 2026-12-24, 2026-12-27, 2026-12-28
 - **Toolchain:** Rust 1.100.1 (rust-toolchain.toml), soroban-sdk 25, Node ≥ 22.18, @stellar/stellar-sdk 17
 <!-- facts:end -->
 
@@ -95,6 +95,29 @@ It stayed at 99% or more for 0.7 hours. A 90% guard had **79 minutes**; the cash
 the deposits, so it gets the first depositors out, not all of them ([full timeline](analysis/exposure/yieldblox/RESULT.md)).
 <!-- facts:end -->
 
+**Then we replayed today's pool.** `npm run fork` copies the mainnet ledger
+entries a run on the Fixed v2.1 USDC reserve touches (Blend's deployed pool,
+backstop and factory, the USDC contract, real depositors' positions and
+balances) into a local Soroban test, deploys Earn Guard beside them and drains
+the reserve. Nothing is sent to mainnet and no funds are needed
+([test](contracts/earn-guard/tests/mainnet_fork.rs), [snapshot builder](scripts/fork-snapshot.ts)).
+
+<!-- facts:begin fork -->
+| in the fork of mainnet ledger [66233902](https://stellar.expert/explorer/public/ledger/66233902) (2026-12-28 12:29 UTC) | Fixed v2.1 USDC utilization |
+|---|---|
+| start: the pool as it was on mainnet | 85.87% |
+| a real depositor with $262.61 of USDC in the pool arms a 90% order | |
+| the largest debt-free holder in the pool ([`CBOOMLVN…5NBB`](https://stellar.expert/explorer/public/contract/CBOOMLVN6JY5AZT523EBAKLXJBNTZHXXLQEBPOKQEXC7WSC474325NBB)) withdraws $1,300,000 in $100,000 steps | 90.09% |
+| **the order fires: $262.61 back to the depositor's own account** | 90.09% |
+| the holder keeps withdrawing; Blend first refuses after $3,900,000 | 99.93% |
+| **a second real depositor with $265.43 and no order asks for everything: refused, 1207** | 99.99% |
+
+26 ledger entries, read from mainnet in one call, run under Blend's deployed code; Earn Guard is the only code not from mainnet.
+Signatures are mocked (the [unit tests](contracts/earn-guard/src/test.rs) check them), the local host runs protocol 25 where mainnet runs 30,
+and one holder leaving stands in for a run. The cast came from the 140 pool positions the [depositor scan](analysis/exposure/README.md) had found;
+the two depositors are private accounts, so their addresses are only in the [fixture](contracts/earn-guard/tests/fixtures/mainnet-fixed.txt).
+<!-- facts:end -->
+
 We also scanned the hours after it, and the same hours a week earlier as a
 control, for withdrawals Blend refused on chain. The criterion was committed
 before the run.
@@ -130,6 +153,10 @@ The live mainnet pool that Varial Earn deposits into, read at mainnet ledger
 | utilization | 85.9% (borrow cap 90%) |
 | backstop queued for withdrawal | 6.6% |
 | pool status | active |
+<!-- facts:end -->
+
+<!-- facts:begin exposure -->
+The depositor scan has not finished yet.
 <!-- facts:end -->
 
 Borrowers cannot push utilization past the 90% cap. Above 90%, it rises

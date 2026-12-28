@@ -192,6 +192,34 @@ if (existsSync(ybPath)) {
   }
 }
 
+const exPath = root("analysis/exposure/results/summary.json");
+if (existsSync(exPath)) {
+  const x = JSON.parse(readFileSync(exPath, "utf8"));
+  const exSrc = "analysis/exposure/results/summary.json (exposure workflow, merge.ts)";
+  for (const k of ["ledger", "days_scanned", "first_day", "last_day", "ledgers_scanned", "ledgers_missing", "depositors", "usdc_supplied", "usdc_free",
+    "usdc_found", "coverage_pct", "top1_usdc", "top5_usdc", "top10_usdc", "top25_usdc", "k_largest_exceed_free", "rest_depositors", "rest_usdc",
+    "under_1k", "under_10k", "util_window_hours", "util_hours_at_or_above_85", "util_hours_at_or_above_90", "util_hours_at_or_above_95",
+    "util_hours_at_or_above_99", "util_peak_bps", "util_peak_at"]) {
+    put(`exposure.${k}`, x[k], exSrc);
+  }
+}
+
+// ---------------------------------------------------------------- mainnet fork (contracts/earn-guard/tests/mainnet_fork.rs)
+
+const forkPath = root("analysis/fork/result.json");
+const fixturePath = root("contracts/earn-guard/tests/fixtures/mainnet-fixed.txt");
+if (existsSync(forkPath) && existsSync(fixturePath)) {
+  const r = JSON.parse(readFileSync(forkPath, "utf8"));
+  const head = JSON.parse(readFileSync(fixturePath, "utf8").split("\n")[0]);
+  const src = "analysis/fork/result.json (npm run fork) and the fixture header (npm run fork:snapshot)";
+  for (const k of ["ledger", "start_util_bps", "guarded", "guarded_usdc", "twin", "twin_usdc", "large", "exit_util_bps", "exit_amount_usdc",
+    "withdrawn_before_exit_usdc", "first_refusal_after_usdc", "first_refusal_util_bps", "end_util_bps", "twin_refused_code", "protocol_version"]) {
+    put(`fork.${k}`, r[k], src);
+  }
+  for (const k of ["closed_at", "mainnet_protocol", "entries", "holders_scanned"]) put(`fork.${k}`, head[k], src);
+  if (r.ledger !== head.ledger) throw new Error("analysis/fork/result.json is from another fixture: run npm run fork");
+}
+
 // ---------------------------------------------------------------- render
 
 const money = (v: Fact["value"]) => `$${(Number(v) / 1e6).toFixed(2)}M`;
@@ -320,6 +348,49 @@ const blocks: Record<string, () => string> = {
           `the deposits, so it gets the first depositors out, not all of them ([full timeline](analysis/exposure/yieldblox/RESULT.md)).`,
         ].join("\n")
       : "The YieldBlox timeline has not been generated yet.",
+
+  fork: () => {
+    if (!has("fork.exit_util_bps")) return "The mainnet fork replay has not been run yet.";
+    const usd = (k: string) => `$${Number(get(k)).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+    const acct = (k: string) => `[\`${short(get(k))}\`](${PUBLIC_EXPLORER}/${String(get(k)).startsWith("C") ? "contract" : "account"}/${get(k)})`;
+    return [
+      `| in the fork of mainnet ledger ${ledgerLink("fork.ledger")} (${String(get("fork.closed_at")).slice(0, 16).replace("T", " ")} UTC) | Fixed v2.1 USDC utilization |`,
+      `|---|---|`,
+      `| start: the pool as it was on mainnet | ${pct(get("fork.start_util_bps"), 2)} |`,
+      `| a real depositor with ${usd("fork.guarded_usdc")} of USDC in the pool arms a 90% order | |`,
+      `| the largest debt-free holder in the pool (${acct("fork.large")}) withdraws ${usdWhole(get("fork.withdrawn_before_exit_usdc"))} in $100,000 steps | ${pct(get("fork.exit_util_bps"), 2)} |`,
+      `| **the order fires: ${usd("fork.exit_amount_usdc")} back to the depositor's own account** | ${pct(get("fork.exit_util_bps"), 2)} |`,
+      `| the holder keeps withdrawing; Blend first refuses after ${usdWhole(get("fork.first_refusal_after_usdc"))} | ${pct(get("fork.first_refusal_util_bps"), 2)} |`,
+      `| **a second real depositor with ${usd("fork.twin_usdc")} and no order asks for everything: refused, ${get("fork.twin_refused_code")}** | ${pct(get("fork.end_util_bps"), 2)} |`,
+      ``,
+      `${get("fork.entries")} ledger entries, read from mainnet in one call, run under Blend's deployed code; Earn Guard is the only code not from mainnet.`,
+      `Signatures are mocked (the [unit tests](contracts/earn-guard/src/test.rs) check them), the local host runs protocol ${get("fork.protocol_version")} where mainnet runs ${get("fork.mainnet_protocol")},`,
+      `and one holder leaving stands in for a run. The cast came from the ${get("fork.holders_scanned")} pool positions the [depositor scan](analysis/exposure/README.md) had found;`,
+      `the two depositors are private accounts, so their addresses are only in the [fixture](contracts/earn-guard/tests/fixtures/mainnet-fixed.txt).`,
+    ].join("\n");
+  },
+
+  exposure: () => {
+    if (!has("exposure.depositors")) return "The depositor scan has not finished yet.";
+    const k = get("exposure.k_largest_exceed_free");
+    const n = (key: string) => Number(get(key)).toLocaleString("en-US");
+    return [
+      `Who is behind the free cash, read from every \`Positions\` change in the pool over ${get("exposure.days_scanned")} days`,
+      `(${get("exposure.first_day")} to ${get("exposure.last_day")}) and each depositor's position at mainnet ledger ${get("exposure.ledger")}:`,
+      ``,
+      `| Fixed v2.1 USDC | value |`,
+      `|---|---|`,
+      `| depositors found | ${n("exposure.depositors")}, holding ${usdM(get("exposure.usdc_found"))} (**${get("exposure.coverage_pct")}%** of the reserve) |`,
+      `| largest 1 / 5 / 10 | ${usdM(get("exposure.top1_usdc"))} / ${usdM(get("exposure.top5_usdc"))} / ${usdM(get("exposure.top10_usdc"))} |`,
+      k === null
+        ? `| largest depositors whose USDC exceeds the free cash | none |`
+        : `| **largest depositors whose USDC exceeds the ${usdM(get("exposure.usdc_free"))} free** | **${k}**; the other ${n("exposure.rest_depositors")} hold ${usdM(get("exposure.rest_usdc"))} |`,
+      `| depositors under $1,000 / under $10,000 | ${n("exposure.under_1k")} / ${n("exposure.under_10k")} |`,
+      `| utilization at or above 90% in the window | ${get("exposure.util_hours_at_or_above_90")} hours of ${get("exposure.util_window_hours")} (peak ${pct(get("exposure.util_peak_bps"), 2)}) |`,
+      ``,
+      `[Method, every address and amount](analysis/exposure/RESULT.md).`,
+    ].join("\n");
+  },
 
   killtest: () =>
     has("killtest.verdict")

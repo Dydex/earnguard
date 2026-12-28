@@ -4,259 +4,392 @@
     "value": "50.00",
     "source": "deployments/testnet.json (written by npm run demo)",
     "generated_by": "npm run evidence -- --offline --no-tests",
-    "generated_at": "2026-12-28T12:10:11.886Z"
+    "generated_at": "2026-12-28T12:33:55.549Z"
   },
   {
     "key": "demo.alice_usdc_before_exit",
     "value": "0.00",
     "source": "deployments/testnet.json (written by npm run demo)",
     "generated_by": "npm run evidence -- --offline --no-tests",
-    "generated_at": "2026-12-28T12:10:11.886Z"
+    "generated_at": "2026-12-28T12:33:55.549Z"
   },
   {
     "key": "demo.arm_fee_xlm",
     "value": "0.1390",
     "source": "deployments/testnet.json (written by npm run demo)",
     "generated_by": "npm run evidence -- --offline --no-tests",
-    "generated_at": "2026-12-28T12:10:11.886Z"
+    "generated_at": "2026-12-28T12:33:55.549Z"
   },
   {
     "key": "demo.bob_refusal_code",
     "value": 1207,
     "source": "deployments/testnet.json (written by npm run demo)",
     "generated_by": "npm run evidence -- --offline --no-tests",
-    "generated_at": "2026-12-28T12:10:11.886Z"
+    "generated_at": "2026-12-28T12:33:55.549Z"
   },
   {
     "key": "demo.bob_usdc_after_refusal",
     "value": "0.00",
     "source": "deployments/testnet.json (written by npm run demo)",
     "generated_by": "npm run evidence -- --offline --no-tests",
-    "generated_at": "2026-12-28T12:10:11.886Z"
+    "generated_at": "2026-12-28T12:33:55.549Z"
   },
   {
     "key": "demo.exit_fee_xlm",
     "value": "0.0046",
     "source": "deployments/testnet.json (written by npm run demo)",
     "generated_by": "npm run evidence -- --offline --no-tests",
-    "generated_at": "2026-12-28T12:10:11.886Z"
+    "generated_at": "2026-12-28T12:33:55.549Z"
   },
   {
     "key": "demo.guard",
     "value": "CA3CZJX4OSTTDB2LY6WNM2TZLBH5XTH4C2PPIKTOOANAYHSPGMTU56CO",
     "source": "https://stellar.expert/explorer/testnet/contract/CA3CZJX4OSTTDB2LY6WNM2TZLBH5XTH4C2PPIKTOOANAYHSPGMTU56CO",
     "generated_by": "npm run evidence -- --offline --no-tests",
-    "generated_at": "2026-12-28T12:10:11.886Z"
+    "generated_at": "2026-12-28T12:33:55.549Z"
   },
   {
     "key": "demo.pool",
     "value": "CC5T2OCH4CLCMNZNI7FAKFYAXK4R7LG2AUERYKWB6VPS2NUGM7F7U5AM",
     "source": "https://stellar.expert/explorer/testnet/contract/CC5T2OCH4CLCMNZNI7FAKFYAXK4R7LG2AUERYKWB6VPS2NUGM7F7U5AM",
     "generated_by": "npm run evidence -- --offline --no-tests",
-    "generated_at": "2026-12-28T12:10:11.886Z"
+    "generated_at": "2026-12-28T12:33:55.549Z"
   },
   {
     "key": "demo.recorded_at",
     "value": "2026-12-28T09:56:34.001Z",
     "source": "deployments/testnet.json (written by npm run demo)",
     "generated_by": "npm run evidence -- --offline --no-tests",
-    "generated_at": "2026-12-28T12:10:11.886Z"
+    "generated_at": "2026-12-28T12:33:55.549Z"
   },
   {
     "key": "demo.tx.arm_alice",
     "value": "5c8d0f8066785e2350357c8ed188fedf24d4d222270dc210e42f9eb4a8fd8115",
     "source": "https://stellar.expert/explorer/testnet/tx/5c8d0f8066785e2350357c8ed188fedf24d4d222270dc210e42f9eb4a8fd8115",
     "generated_by": "npm run evidence -- --offline --no-tests",
-    "generated_at": "2026-12-28T12:10:11.886Z"
+    "generated_at": "2026-12-28T12:33:55.549Z"
   },
   {
     "key": "demo.tx.bob_withdraw_refused",
     "value": "5212476f8c73221f29a65da6f1c0ab0bf59927bf2681bc4b2ba3ff93f7dd42c6",
     "source": "https://stellar.expert/explorer/testnet/tx/5212476f8c73221f29a65da6f1c0ab0bf59927bf2681bc4b2ba3ff93f7dd42c6",
     "generated_by": "npm run evidence -- --offline --no-tests",
-    "generated_at": "2026-12-28T12:10:11.886Z"
+    "generated_at": "2026-12-28T12:33:55.549Z"
   },
   {
     "key": "demo.tx.borrow_850",
     "value": "50ed06a11e5cbb511dacad65b5bd0f785f280d02a9039a9537ca001abf5c3714",
     "source": "https://stellar.expert/explorer/testnet/tx/50ed06a11e5cbb511dacad65b5bd0f785f280d02a9039a9537ca001abf5c3714",
     "generated_by": "npm run evidence -- --offline --no-tests",
-    "generated_at": "2026-12-28T12:10:11.886Z"
+    "generated_at": "2026-12-28T12:33:55.549Z"
   },
   {
     "key": "demo.tx.borrow_920",
     "value": "53345aface350fc50382dbdc74d4f4165404106e087488914a758254fa02e30f",
     "source": "https://stellar.expert/explorer/testnet/tx/53345aface350fc50382dbdc74d4f4165404106e087488914a758254fa02e30f",
     "generated_by": "npm run evidence -- --offline --no-tests",
-    "generated_at": "2026-12-28T12:10:11.886Z"
+    "generated_at": "2026-12-28T12:33:55.549Z"
   },
   {
     "key": "demo.tx.deposit_alice",
     "value": "e880352ea1893e3f0cfa0aad576a74d42e8c074ee2c72b9ef085624644740f10",
     "source": "https://stellar.expert/explorer/testnet/tx/e880352ea1893e3f0cfa0aad576a74d42e8c074ee2c72b9ef085624644740f10",
     "generated_by": "npm run evidence -- --offline --no-tests",
-    "generated_at": "2026-12-28T12:10:11.886Z"
+    "generated_at": "2026-12-28T12:33:55.549Z"
   },
   {
     "key": "demo.tx.deposit_bob",
     "value": "00712d1d5cd08d148ae6773d3ba428dee19f12376d2f57464c2690efde05cfc9",
     "source": "https://stellar.expert/explorer/testnet/tx/00712d1d5cd08d148ae6773d3ba428dee19f12376d2f57464c2690efde05cfc9",
     "generated_by": "npm run evidence -- --offline --no-tests",
-    "generated_at": "2026-12-28T12:10:11.886Z"
+    "generated_at": "2026-12-28T12:33:55.549Z"
   },
   {
     "key": "demo.tx.deposit_lender",
     "value": "cb414d965071f2ae7017b57a64ace11ecf4dc066d94fd25c1d505a94730cd6cf",
     "source": "https://stellar.expert/explorer/testnet/tx/cb414d965071f2ae7017b57a64ace11ecf4dc066d94fd25c1d505a94730cd6cf",
     "generated_by": "npm run evidence -- --offline --no-tests",
-    "generated_at": "2026-12-28T12:10:11.886Z"
+    "generated_at": "2026-12-28T12:33:55.549Z"
   },
   {
     "key": "demo.tx.keeper_exit_alice",
     "value": "a30ee1576613bd36bb073f81a620f5c037467c97b90dcf08b27abb912913c9ee",
     "source": "https://stellar.expert/explorer/testnet/tx/a30ee1576613bd36bb073f81a620f5c037467c97b90dcf08b27abb912913c9ee",
     "generated_by": "npm run evidence -- --offline --no-tests",
-    "generated_at": "2026-12-28T12:10:11.886Z"
+    "generated_at": "2026-12-28T12:33:55.549Z"
   },
   {
     "key": "demo.tx.rearm_alice",
     "value": "96061265ed822aa2d1e55e6cb0650e564c230f52c3d90e99a48afbc8fc5cb4a3",
     "source": "https://stellar.expert/explorer/testnet/tx/96061265ed822aa2d1e55e6cb0650e564c230f52c3d90e99a48afbc8fc5cb4a3",
     "generated_by": "npm run evidence -- --offline --no-tests",
-    "generated_at": "2026-12-28T12:10:11.886Z"
+    "generated_at": "2026-12-28T12:33:55.549Z"
   },
   {
     "key": "demo.tx.users",
     "value": "173a79636818c90fd7ae76a95e2c9b4abead80dceb997e6e9272d9f683e5dc5b",
     "source": "https://stellar.expert/explorer/testnet/tx/173a79636818c90fd7ae76a95e2c9b4abead80dceb997e6e9272d9f683e5dc5b",
     "generated_by": "npm run evidence -- --offline --no-tests",
-    "generated_at": "2026-12-28T12:10:11.886Z"
+    "generated_at": "2026-12-28T12:33:55.549Z"
   },
   {
     "key": "demo.util_bps_when_keeper_acts",
     "value": 9200,
     "source": "deployments/testnet.json (written by npm run demo)",
     "generated_by": "npm run evidence -- --offline --no-tests",
-    "generated_at": "2026-12-28T12:10:11.886Z"
+    "generated_at": "2026-12-28T12:33:55.549Z"
+  },
+  {
+    "key": "fork.closed_at",
+    "value": "2026-12-28T12:29:55.000Z",
+    "source": "analysis/fork/result.json (npm run fork) and the fixture header (npm run fork:snapshot)",
+    "generated_by": "npm run evidence -- --offline --no-tests",
+    "generated_at": "2026-12-28T12:33:55.549Z"
+  },
+  {
+    "key": "fork.end_util_bps",
+    "value": 9999,
+    "source": "analysis/fork/result.json (npm run fork) and the fixture header (npm run fork:snapshot)",
+    "generated_by": "npm run evidence -- --offline --no-tests",
+    "generated_at": "2026-12-28T12:33:55.549Z"
+  },
+  {
+    "key": "fork.entries",
+    "value": 26,
+    "source": "analysis/fork/result.json (npm run fork) and the fixture header (npm run fork:snapshot)",
+    "generated_by": "npm run evidence -- --offline --no-tests",
+    "generated_at": "2026-12-28T12:33:55.549Z"
+  },
+  {
+    "key": "fork.exit_amount_usdc",
+    "value": "262.61",
+    "source": "analysis/fork/result.json (npm run fork) and the fixture header (npm run fork:snapshot)",
+    "generated_by": "npm run evidence -- --offline --no-tests",
+    "generated_at": "2026-12-28T12:33:55.549Z"
+  },
+  {
+    "key": "fork.exit_util_bps",
+    "value": 9009,
+    "source": "analysis/fork/result.json (npm run fork) and the fixture header (npm run fork:snapshot)",
+    "generated_by": "npm run evidence -- --offline --no-tests",
+    "generated_at": "2026-12-28T12:33:55.549Z"
+  },
+  {
+    "key": "fork.first_refusal_after_usdc",
+    "value": "3900000.00",
+    "source": "analysis/fork/result.json (npm run fork) and the fixture header (npm run fork:snapshot)",
+    "generated_by": "npm run evidence -- --offline --no-tests",
+    "generated_at": "2026-12-28T12:33:55.549Z"
+  },
+  {
+    "key": "fork.first_refusal_util_bps",
+    "value": 9993,
+    "source": "analysis/fork/result.json (npm run fork) and the fixture header (npm run fork:snapshot)",
+    "generated_by": "npm run evidence -- --offline --no-tests",
+    "generated_at": "2026-12-28T12:33:55.549Z"
+  },
+  {
+    "key": "fork.guarded",
+    "value": "GBM6KC72IX4LMIIHH2ONCSYU27JWOKD7Z2CTJEX7OBELNX7QS3N5XTB5",
+    "source": "analysis/fork/result.json (npm run fork) and the fixture header (npm run fork:snapshot)",
+    "generated_by": "npm run evidence -- --offline --no-tests",
+    "generated_at": "2026-12-28T12:33:55.549Z"
+  },
+  {
+    "key": "fork.guarded_usdc",
+    "value": "262.61",
+    "source": "analysis/fork/result.json (npm run fork) and the fixture header (npm run fork:snapshot)",
+    "generated_by": "npm run evidence -- --offline --no-tests",
+    "generated_at": "2026-12-28T12:33:55.549Z"
+  },
+  {
+    "key": "fork.holders_scanned",
+    "value": 140,
+    "source": "analysis/fork/result.json (npm run fork) and the fixture header (npm run fork:snapshot)",
+    "generated_by": "npm run evidence -- --offline --no-tests",
+    "generated_at": "2026-12-28T12:33:55.549Z"
+  },
+  {
+    "key": "fork.large",
+    "value": "CBOOMLVN6JY5AZT523EBAKLXJBNTZHXXLQEBPOKQEXC7WSC474325NBB",
+    "source": "analysis/fork/result.json (npm run fork) and the fixture header (npm run fork:snapshot)",
+    "generated_by": "npm run evidence -- --offline --no-tests",
+    "generated_at": "2026-12-28T12:33:55.549Z"
+  },
+  {
+    "key": "fork.ledger",
+    "value": 66233902,
+    "source": "analysis/fork/result.json (npm run fork) and the fixture header (npm run fork:snapshot)",
+    "generated_by": "npm run evidence -- --offline --no-tests",
+    "generated_at": "2026-12-28T12:33:55.549Z"
+  },
+  {
+    "key": "fork.mainnet_protocol",
+    "value": 30,
+    "source": "analysis/fork/result.json (npm run fork) and the fixture header (npm run fork:snapshot)",
+    "generated_by": "npm run evidence -- --offline --no-tests",
+    "generated_at": "2026-12-28T12:33:55.549Z"
+  },
+  {
+    "key": "fork.protocol_version",
+    "value": 25,
+    "source": "analysis/fork/result.json (npm run fork) and the fixture header (npm run fork:snapshot)",
+    "generated_by": "npm run evidence -- --offline --no-tests",
+    "generated_at": "2026-12-28T12:33:55.549Z"
+  },
+  {
+    "key": "fork.start_util_bps",
+    "value": 8587,
+    "source": "analysis/fork/result.json (npm run fork) and the fixture header (npm run fork:snapshot)",
+    "generated_by": "npm run evidence -- --offline --no-tests",
+    "generated_at": "2026-12-28T12:33:55.549Z"
+  },
+  {
+    "key": "fork.twin",
+    "value": "GD6KB4YPGKONGKSPRVEOUDLSCIAD42XHCB4QWLR5AGNF2ET5T2OUZZQT",
+    "source": "analysis/fork/result.json (npm run fork) and the fixture header (npm run fork:snapshot)",
+    "generated_by": "npm run evidence -- --offline --no-tests",
+    "generated_at": "2026-12-28T12:33:55.549Z"
+  },
+  {
+    "key": "fork.twin_refused_code",
+    "value": 1207,
+    "source": "analysis/fork/result.json (npm run fork) and the fixture header (npm run fork:snapshot)",
+    "generated_by": "npm run evidence -- --offline --no-tests",
+    "generated_at": "2026-12-28T12:33:55.549Z"
+  },
+  {
+    "key": "fork.twin_usdc",
+    "value": "265.43",
+    "source": "analysis/fork/result.json (npm run fork) and the fixture header (npm run fork:snapshot)",
+    "generated_by": "npm run evidence -- --offline --no-tests",
+    "generated_at": "2026-12-28T12:33:55.549Z"
+  },
+  {
+    "key": "fork.withdrawn_before_exit_usdc",
+    "value": "1300000.00",
+    "source": "analysis/fork/result.json (npm run fork) and the fixture header (npm run fork:snapshot)",
+    "generated_by": "npm run evidence -- --offline --no-tests",
+    "generated_at": "2026-12-28T12:33:55.549Z"
   },
   {
     "key": "git.commit_days",
     "value": "2026-12-24, 2026-12-27, 2026-12-28",
     "source": "git log --format=%cs",
     "generated_by": "npm run evidence -- --offline --no-tests",
-    "generated_at": "2026-12-28T12:10:11.886Z"
+    "generated_at": "2026-12-28T12:33:55.549Z"
   },
   {
     "key": "git.commits",
-    "value": 53,
+    "value": 58,
     "source": "git rev-list --count HEAD",
     "generated_by": "npm run evidence -- --offline --no-tests",
-    "generated_at": "2026-12-28T12:10:11.886Z"
+    "generated_at": "2026-12-28T12:33:55.549Z"
   },
   {
     "key": "git.first_commit",
     "value": "08f9441",
     "source": "git rev-list --max-parents=0 HEAD",
     "generated_by": "npm run evidence -- --offline --no-tests",
-    "generated_at": "2026-12-28T12:10:11.886Z"
+    "generated_at": "2026-12-28T12:33:55.549Z"
   },
   {
     "key": "git.first_commit_date",
     "value": "2026-12-24",
     "source": "git show -s 08f9441",
     "generated_by": "npm run evidence -- --offline --no-tests",
-    "generated_at": "2026-12-28T12:10:11.886Z"
+    "generated_at": "2026-12-28T12:33:55.549Z"
   },
   {
     "key": "killtest.control.ledgers_missing",
     "value": 0,
     "source": "killtests/refused-withdrawals/results/summary.json (run.sh, summarize.py)",
     "generated_by": "npm run evidence -- --offline --no-tests",
-    "generated_at": "2026-12-28T12:10:11.886Z"
+    "generated_at": "2026-12-28T12:33:55.549Z"
   },
   {
     "key": "killtest.control.ledgers_scanned",
     "value": 1530,
     "source": "killtests/refused-withdrawals/results/summary.json (run.sh, summarize.py)",
     "generated_by": "npm run evidence -- --offline --no-tests",
-    "generated_at": "2026-12-28T12:10:11.886Z"
+    "generated_at": "2026-12-28T12:33:55.549Z"
   },
   {
     "key": "killtest.control.refused_1207",
     "value": 0,
     "source": "killtests/refused-withdrawals/results/summary.json (run.sh, summarize.py)",
     "generated_by": "npm run evidence -- --offline --no-tests",
-    "generated_at": "2026-12-28T12:10:11.886Z"
+    "generated_at": "2026-12-28T12:33:55.549Z"
   },
   {
     "key": "killtest.control.submits",
     "value": 118,
     "source": "killtests/refused-withdrawals/results/summary.json (run.sh, summarize.py)",
     "generated_by": "npm run evidence -- --offline --no-tests",
-    "generated_at": "2026-12-28T12:10:11.886Z"
+    "generated_at": "2026-12-28T12:33:55.549Z"
   },
   {
     "key": "killtest.control.withdraw_failed",
     "value": 0,
     "source": "killtests/refused-withdrawals/results/summary.json (run.sh, summarize.py)",
     "generated_by": "npm run evidence -- --offline --no-tests",
-    "generated_at": "2026-12-28T12:10:11.886Z"
+    "generated_at": "2026-12-28T12:33:55.549Z"
   },
   {
     "key": "killtest.control.withdraws",
     "value": 58,
     "source": "killtests/refused-withdrawals/results/summary.json (run.sh, summarize.py)",
     "generated_by": "npm run evidence -- --offline --no-tests",
-    "generated_at": "2026-12-28T12:10:11.886Z"
+    "generated_at": "2026-12-28T12:33:55.549Z"
   },
   {
     "key": "killtest.stress.ledgers_missing",
     "value": 0,
     "source": "killtests/refused-withdrawals/results/summary.json (run.sh, summarize.py)",
     "generated_by": "npm run evidence -- --offline --no-tests",
-    "generated_at": "2026-12-28T12:10:11.886Z"
+    "generated_at": "2026-12-28T12:33:55.549Z"
   },
   {
     "key": "killtest.stress.ledgers_scanned",
     "value": 1530,
     "source": "killtests/refused-withdrawals/results/summary.json (run.sh, summarize.py)",
     "generated_by": "npm run evidence -- --offline --no-tests",
-    "generated_at": "2026-12-28T12:10:11.886Z"
+    "generated_at": "2026-12-28T12:33:55.549Z"
   },
   {
     "key": "killtest.stress.refused_1207",
     "value": 0,
     "source": "killtests/refused-withdrawals/results/summary.json (run.sh, summarize.py)",
     "generated_by": "npm run evidence -- --offline --no-tests",
-    "generated_at": "2026-12-28T12:10:11.886Z"
+    "generated_at": "2026-12-28T12:33:55.549Z"
   },
   {
     "key": "killtest.stress.submits",
     "value": 439,
     "source": "killtests/refused-withdrawals/results/summary.json (run.sh, summarize.py)",
     "generated_by": "npm run evidence -- --offline --no-tests",
-    "generated_at": "2026-12-28T12:10:11.886Z"
+    "generated_at": "2026-12-28T12:33:55.549Z"
   },
   {
     "key": "killtest.stress.withdraw_failed",
     "value": 5,
     "source": "killtests/refused-withdrawals/results/summary.json (run.sh, summarize.py)",
     "generated_by": "npm run evidence -- --offline --no-tests",
-    "generated_at": "2026-12-28T12:10:11.886Z"
+    "generated_at": "2026-12-28T12:33:55.549Z"
   },
   {
     "key": "killtest.stress.withdraws",
     "value": 223,
     "source": "killtests/refused-withdrawals/results/summary.json (run.sh, summarize.py)",
     "generated_by": "npm run evidence -- --offline --no-tests",
-    "generated_at": "2026-12-28T12:10:11.886Z"
+    "generated_at": "2026-12-28T12:33:55.549Z"
   },
   {
     "key": "killtest.verdict",
     "value": "FAIL",
     "source": "killtests/refused-withdrawals/results/summary.json (run.sh, summarize.py)",
     "generated_by": "npm run evidence -- --offline --no-tests",
-    "generated_at": "2026-12-28T12:10:11.886Z"
+    "generated_at": "2026-12-28T12:33:55.549Z"
   },
   {
     "key": "mainnet.borrow_cap_bps",
@@ -354,21 +487,21 @@
     "value": "CCQLHSS5P3SL457YU6PO77TAFYKYARBDHM6OJS7REPVY5K3MBIAPAHDN",
     "source": "https://stellar.expert/explorer/testnet/contract/CCQLHSS5P3SL457YU6PO77TAFYKYARBDHM6OJS7REPVY5K3MBIAPAHDN",
     "generated_by": "npm run evidence -- --offline --no-tests",
-    "generated_at": "2026-12-28T12:10:11.886Z"
+    "generated_at": "2026-12-28T12:33:55.549Z"
   },
   {
     "key": "playground.pool",
     "value": "CBU3BACU7SV6KPB4FYNNSRISUPLE6GO3LQTQRSPH3YLZRAGFW52MFNL4",
     "source": "https://stellar.expert/explorer/testnet/contract/CBU3BACU7SV6KPB4FYNNSRISUPLE6GO3LQTQRSPH3YLZRAGFW52MFNL4",
     "generated_by": "npm run evidence -- --offline --no-tests",
-    "generated_at": "2026-12-28T12:10:11.886Z"
+    "generated_at": "2026-12-28T12:33:55.549Z"
   },
   {
     "key": "playground.url",
     "value": "https://earnguard.vercel.app",
     "source": "https://earnguard.vercel.app",
     "generated_by": "npm run evidence -- --offline --no-tests",
-    "generated_at": "2026-12-28T12:10:11.886Z"
+    "generated_at": "2026-12-28T12:33:55.549Z"
   },
   {
     "key": "tests.earn_guard",
@@ -480,125 +613,125 @@
     "value": 8054,
     "source": "analysis/exposure/yieldblox/summary.json (exposure workflow run 52288970448, timeline.py)",
     "generated_by": "npm run evidence -- --offline --no-tests",
-    "generated_at": "2026-12-28T12:10:11.886Z"
+    "generated_at": "2026-12-28T12:33:55.549Z"
   },
   {
     "key": "yieldblox.below_99_again_at",
     "value": "2026-02-22 02:26:43",
     "source": "analysis/exposure/yieldblox/summary.json (exposure workflow run 52288970448, timeline.py)",
     "generated_by": "npm run evidence -- --offline --no-tests",
-    "generated_at": "2026-12-28T12:10:11.886Z"
+    "generated_at": "2026-12-28T12:33:55.549Z"
   },
   {
     "key": "yieldblox.cross_at",
     "value": "2026-02-22 00:22:09",
     "source": "analysis/exposure/yieldblox/summary.json (exposure workflow run 52288970448, timeline.py)",
     "generated_by": "npm run evidence -- --offline --no-tests",
-    "generated_at": "2026-12-28T12:10:11.886Z"
+    "generated_at": "2026-12-28T12:33:55.549Z"
   },
   {
     "key": "yieldblox.cross_free",
     "value": 456300,
     "source": "analysis/exposure/yieldblox/summary.json (exposure workflow run 52288970448, timeline.py)",
     "generated_by": "npm run evidence -- --offline --no-tests",
-    "generated_at": "2026-12-28T12:10:11.886Z"
+    "generated_at": "2026-12-28T12:33:55.549Z"
   },
   {
     "key": "yieldblox.cross_ledger",
     "value": 61340384,
     "source": "analysis/exposure/yieldblox/summary.json (exposure workflow run 52288970448, timeline.py)",
     "generated_by": "npm run evidence -- --offline --no-tests",
-    "generated_at": "2026-12-28T12:10:11.886Z"
+    "generated_at": "2026-12-28T12:33:55.549Z"
   },
   {
     "key": "yieldblox.cross_supplied",
     "value": 7488341,
     "source": "analysis/exposure/yieldblox/summary.json (exposure workflow run 52288970448, timeline.py)",
     "generated_by": "npm run evidence -- --offline --no-tests",
-    "generated_at": "2026-12-28T12:10:11.886Z"
+    "generated_at": "2026-12-28T12:33:55.549Z"
   },
   {
     "key": "yieldblox.cross_util_bps",
     "value": 9390,
     "source": "analysis/exposure/yieldblox/summary.json (exposure workflow run 52288970448, timeline.py)",
     "generated_by": "npm run evidence -- --offline --no-tests",
-    "generated_at": "2026-12-28T12:10:11.886Z"
+    "generated_at": "2026-12-28T12:33:55.549Z"
   },
   {
     "key": "yieldblox.hours_at_or_above_99",
     "value": 0.7,
     "source": "analysis/exposure/yieldblox/summary.json (exposure workflow run 52288970448, timeline.py)",
     "generated_by": "npm run evidence -- --offline --no-tests",
-    "generated_at": "2026-12-28T12:10:11.886Z"
+    "generated_at": "2026-12-28T12:33:55.549Z"
   },
   {
     "key": "yieldblox.hours_at_or_above_line",
     "value": 2.3,
     "source": "analysis/exposure/yieldblox/summary.json (exposure workflow run 52288970448, timeline.py)",
     "generated_by": "npm run evidence -- --offline --no-tests",
-    "generated_at": "2026-12-28T12:10:11.886Z"
+    "generated_at": "2026-12-28T12:33:55.549Z"
   },
   {
     "key": "yieldblox.ledgers",
     "value": 44844,
     "source": "analysis/exposure/yieldblox/summary.json (exposure workflow run 52288970448, timeline.py)",
     "generated_by": "npm run evidence -- --offline --no-tests",
-    "generated_at": "2026-12-28T12:10:11.886Z"
+    "generated_at": "2026-12-28T12:33:55.549Z"
   },
   {
     "key": "yieldblox.ledgers_missing",
     "value": 0,
     "source": "analysis/exposure/yieldblox/summary.json (exposure workflow run 52288970448, timeline.py)",
     "generated_by": "npm run evidence -- --offline --no-tests",
-    "generated_at": "2026-12-28T12:10:11.886Z"
+    "generated_at": "2026-12-28T12:33:55.549Z"
   },
   {
     "key": "yieldblox.lowest_free",
     "value": 22,
     "source": "analysis/exposure/yieldblox/summary.json (exposure workflow run 52288970448, timeline.py)",
     "generated_by": "npm run evidence -- --offline --no-tests",
-    "generated_at": "2026-12-28T12:10:11.886Z"
+    "generated_at": "2026-12-28T12:33:55.549Z"
   },
   {
     "key": "yieldblox.lowest_free_at",
     "value": "2026-02-22 01:52:11",
     "source": "analysis/exposure/yieldblox/summary.json (exposure workflow run 52288970448, timeline.py)",
     "generated_by": "npm run evidence -- --offline --no-tests",
-    "generated_at": "2026-12-28T12:10:11.886Z"
+    "generated_at": "2026-12-28T12:33:55.549Z"
   },
   {
     "key": "yieldblox.lowest_free_ledger",
     "value": 61341314,
     "source": "analysis/exposure/yieldblox/summary.json (exposure workflow run 52288970448, timeline.py)",
     "generated_by": "npm run evidence -- --offline --no-tests",
-    "generated_at": "2026-12-28T12:10:11.886Z"
+    "generated_at": "2026-12-28T12:33:55.549Z"
   },
   {
     "key": "yieldblox.lowest_free_supplied",
     "value": 7018192,
     "source": "analysis/exposure/yieldblox/summary.json (exposure workflow run 52288970448, timeline.py)",
     "generated_by": "npm run evidence -- --offline --no-tests",
-    "generated_at": "2026-12-28T12:10:11.886Z"
+    "generated_at": "2026-12-28T12:33:55.549Z"
   },
   {
     "key": "yieldblox.minutes_line_to_99",
     "value": 79,
     "source": "analysis/exposure/yieldblox/summary.json (exposure workflow run 52288970448, timeline.py)",
     "generated_by": "npm run evidence -- --offline --no-tests",
-    "generated_at": "2026-12-28T12:10:11.886Z"
+    "generated_at": "2026-12-28T12:33:55.549Z"
   },
   {
     "key": "yieldblox.shut_at",
     "value": "2026-02-22 01:41:07",
     "source": "analysis/exposure/yieldblox/summary.json (exposure workflow run 52288970448, timeline.py)",
     "generated_by": "npm run evidence -- --offline --no-tests",
-    "generated_at": "2026-12-28T12:10:11.886Z"
+    "generated_at": "2026-12-28T12:33:55.549Z"
   },
   {
     "key": "yieldblox.shut_ledger",
     "value": 61341200,
     "source": "analysis/exposure/yieldblox/summary.json (exposure workflow run 52288970448, timeline.py)",
     "generated_by": "npm run evidence -- --offline --no-tests",
-    "generated_at": "2026-12-28T12:10:11.886Z"
+    "generated_at": "2026-12-28T12:33:55.549Z"
   }
 ]
