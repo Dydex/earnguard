@@ -1,0 +1,79 @@
+[
+  {
+    "key": "mainnet.borrow_cap_bps",
+    "value": 9000,
+    "source": "https://stellar.expert/explorer/public/contract/CBAKAZUEJBAFA2DCGBRS2WKJT3FNIMJBHTFL76AY7XMAVEINQNNIQWAO via scripts/lib/mainnet.ts mainnetSnapshot(), mainnet ledger 66231492: get_reserve config.max_util",
+    "generated_by": "npm run evidence",
+    "generated_at": "2026-12-28T09:09:01.339Z"
+  },
+  {
+    "key": "mainnet.is_pool",
+    "value": true,
+    "source": "pool factory CACUXRNBUFV7BFPKUDLVJFQI6H7EHHNSJPOFJSCWJCYUUYMORM6C63AL is_pool(), ledger 66231492",
+    "generated_by": "npm run evidence",
+    "generated_at": "2026-12-28T09:09:01.339Z"
+  },
+  {
+    "key": "mainnet.ledger",
+    "value": 66231492,
+    "source": "https://stellar.expert/explorer/public/ledger/66231492",
+    "generated_by": "npm run evidence",
+    "generated_at": "2026-12-28T09:09:01.339Z"
+  },
+  {
+    "key": "mainnet.pool",
+    "value": "CBAKAZUEJBAFA2DCGBRS2WKJT3FNIMJBHTFL76AY7XMAVEINQNNIQWAO",
+    "source": "https://stellar.expert/explorer/public/contract/CBAKAZUEJBAFA2DCGBRS2WKJT3FNIMJBHTFL76AY7XMAVEINQNNIQWAO",
+    "generated_by": "npm run evidence",
+    "generated_at": "2026-12-28T09:09:01.339Z"
+  },
+  {
+    "key": "mainnet.q4w_bps",
+    "value": 664,
+    "source": "https://stellar.expert/explorer/public/contract/CBAKAZUEJBAFA2DCGBRS2WKJT3FNIMJBHTFL76AY7XMAVEINQNNIQWAO via scripts/lib/mainnet.ts mainnetSnapshot(), mainnet ledger 66231492: backstop pool_data q4w_pct",
+    "generated_by": "npm run evidence",
+    "generated_at": "2026-12-28T09:09:01.339Z"
+  },
+  {
+    "key": "mainnet.read_at",
+    "value": "2026-12-28T09:10:22.645Z",
+    "source": "https://stellar.expert/explorer/public/contract/CBAKAZUEJBAFA2DCGBRS2WKJT3FNIMJBHTFL76AY7XMAVEINQNNIQWAO via scripts/lib/mainnet.ts mainnetSnapshot(), mainnet ledger 66231492",
+    "generated_by": "npm run evidence",
+    "generated_at": "2026-12-28T09:09:01.339Z"
+  },
+  {
+    "key": "mainnet.status",
+    "value": 0,
+    "source": "https://stellar.expert/explorer/public/contract/CBAKAZUEJBAFA2DCGBRS2WKJT3FNIMJBHTFL76AY7XMAVEINQNNIQWAO via scripts/lib/mainnet.ts mainnetSnapshot(), mainnet ledger 66231492: get_config status",
+    "generated_by": "npm run evidence",
+    "generated_at": "2026-12-28T09:09:01.339Z"
+  },
+  {
+    "key": "mainnet.usdc_borrowed",
+    "value": 23800052.3551651,
+    "source": "https://stellar.expert/explorer/public/contract/CBAKAZUEJBAFA2DCGBRS2WKJT3FNIMJBHTFL76AY7XMAVEINQNNIQWAO via scripts/lib/mainnet.ts mainnetSnapshot(), mainnet ledger 66231492: get_reserve d_supply × d_rate",
+    "generated_by": "npm run evidence",
+    "generated_at": "2026-12-28T09:09:01.339Z"
+  },
+  {
+    "key": "mainnet.usdc_free",
+    "value": 3906676.7342375,
+    "source": "https://stellar.expert/explorer/public/contract/CBAKAZUEJBAFA2DCGBRS2WKJT3FNIMJBHTFL76AY7XMAVEINQNNIQWAO via scripts/lib/mainnet.ts mainnetSnapshot(), mainnet ledger 66231492: supplied − borrowed",
+    "generated_by": "npm run evidence",
+    "generated_at": "2026-12-28T09:09:01.339Z"
+  },
+  {
+    "key": "mainnet.usdc_supplied",
+    "value": 27706729.0894026,
+    "source": "https://stellar.expert/explorer/public/contract/CBAKAZUEJBAFA2DCGBRS2WKJT3FNIMJBHTFL76AY7XMAVEINQNNIQWAO via scripts/lib/mainnet.ts mainnetSnapshot(), mainnet ledger 66231492: get_reserve b_supply × b_rate",
+    "generated_by": "npm run evidence",
+    "generated_at": "2026-12-28T09:09:01.339Z"
+  },
+  {
+    "key": "mainnet.util_bps",
+    "value": 8589,
+    "source": "https://stellar.expert/explorer/public/contract/CBAKAZUEJBAFA2DCGBRS2WKJT3FNIMJBHTFL76AY7XMAVEINQNNIQWAO via scripts/lib/mainnet.ts mainnetSnapshot(), mainnet ledger 66231492: borrowed ÷ supplied",
+    "generated_by": "npm run evidence",
+    "generated_at": "2026-12-28T09:09:01.339Z"
+  }
+]

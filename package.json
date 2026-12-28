@@ -14,7 +14,8 @@
     "snapshot": "node scripts/mainnet-snapshot.ts",
     "app:build": "vite build --config app/vite.config.ts",
     "app": "npm run app:build && node app/server.ts",
-    "vercel-build": "node scripts/build-vercel.ts"
+    "vercel-build": "node scripts/build-vercel.ts",
+    "evidence": "node scripts/evidence.ts"
   },
   "dependencies": {
     "@stellar/freighter-api": "^6.0.2",

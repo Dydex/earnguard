@@ -29,20 +29,25 @@ utilization approaches 100%, withdrawals start to fail with Blend error
 utilization past the cap". Whoever leaves first gets out. Everyone else
 waits for borrowers to repay.
 
-The live mainnet pool that Varial Earn deposits into (`npm run snapshot`,
-read on 2026-12-24):
+<!-- facts:begin mainnet -->
+The live mainnet pool that Varial Earn deposits into, read at mainnet ledger
+[66231492](https://stellar.expert/explorer/public/ledger/66231492) on 2026-12-28 09:10 UTC
+(`npm run evidence` regenerates this table; `npm run snapshot` prints the same reads):
 
-| Fixed v2.1 USDC reserve | value |
+| [Fixed v2.1](https://stellar.expert/explorer/public/contract/CBAKAZUEJBAFA2DCGBRS2WKJT3FNIMJBHTFL76AY7XMAVEINQNNIQWAO) USDC reserve | value |
 |---|---|
-| supplied | $13.88M |
-| borrowed | $12.39M |
-| free to withdraw | $1.50M |
-| utilization | 89.2% (borrow cap 90%) |
-| backstop queued for withdrawal | 6.0% |
+| supplied | $27.71M |
+| borrowed | $23.80M |
+| free to withdraw | $3.91M |
+| utilization | 85.9% (borrow cap 90%) |
+| backstop queued for withdrawal | 6.6% |
+| pool status | active |
+<!-- facts:end -->
 
-Borrowers cannot push utilization past the 90% cap. Above 90%, the only
-thing raising it is lenders leaving. A guard set at 90% therefore fires on
-the first sign of a run, while there is still cash to take.
+Borrowers cannot push utilization past the 90% cap. Above 90%, it rises
+only as lenders leave (and slowly as interest accrues on the loans). A guard
+set at 90% therefore fires on the first sign of a run, while there is still
+cash to take.
 
 Earn users are not watching utilization charts. Earn Guard watches for them.
 
