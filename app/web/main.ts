@@ -1,5 +1,8 @@
 import { Chain, burnerWallet, explain, freighterAllowed, freighterWallet, type Config, type Wallet } from "./chain.ts";
 import { WITHDRAW_ALL, signExitOrder } from "../../keeper/order.ts";
+import { findExits, handToKeeper } from "../../sdk/index.ts";
+import { cases, runCase, type Targets } from "../attacks.ts";
+import attackTargets from "../../deployments/attack-targets.json" with { type: "json" };
 import factsJson from "../../facts.json" with { type: "json" };
 
 // ---------------------------------------------------------------- helpers
@@ -250,6 +253,16 @@ function renderProof() {
     .join("");
 }
 
+// The same two facts, on the first screen.
+function renderOutcome() {
+  const tx = (k: string) => `<a href="${factSrc(k)}" target="_blank" rel="noopener">transaction ↗</a>`;
+  $("#outcome").innerHTML =
+    `<div class="with"><span class="k">With Earn Guard</span><b>${esc(String(fact("demo.alice_usdc_after_exit")))} USDCx back</b>${tx("demo.tx.keeper_exit_alice")}</div>` +
+    `<div class="without"><span class="k">Without</span><b>refused, error ${esc(String(fact("demo.bob_refusal_code")))}</b>${tx("demo.tx.bob_withdraw_refused")}</div>` +
+    `<p>Two depositors, 50 USDCx each, same pool, same moment. Recorded on testnet, on Blend's mainnet contract code.</p>`;
+}
+
+renderOutcome();
 renderProof();
 void loadMainnet();
 setInterval(loadMainnet, 60_000);
@@ -290,10 +303,10 @@ const NEXT: Record<Step, string> = {
 
 // ---------------------------------------------------------------- browser storage
 //
-// The signed exit order stays in this browser. While the page is open it
-// posts the order to /api/keeper every few seconds; the server's keeper
-// account submits the exit if the guard says the pool has tripped. Closing
-// the tab stops this; `npm run keeper` runs the same loop headless.
+// Signed exit orders are handed to the hosted keeper once (POST /api/orders).
+// It holds them and watches the pool, so the tab can be closed. This browser
+// keeps a copy to show progress, and learns about an exit from the guard's
+// events on chain, not from the server.
 
 interface LogLine {
   at: string;
@@ -306,6 +319,7 @@ interface ExitRecord {
   hash?: string;
   total?: number; // USDCx out across a ladder's rungs
   count?: number; // transactions in that total
+  hashes?: string[];
 }
 const scope = (kind: string, user: string) => `earnguard.${kind}.${user}.${cfg.contracts.guard}`;
 const loadJson = <T>(k: string, d: T): T => {
@@ -327,6 +341,15 @@ const saveOrders = (user: string, orders: any[]) =>
 const loadLog = (user: string) => loadJson<LogLine[]>(scope("log", user), []);
 const loadTxs = (user: string) => loadJson<Partial<Record<Step, string>>>(scope("tx", user), {});
 const loadExit = (user: string) => loadJson<ExitRecord | null>(scope("exit", user), null);
+// The ledger the orders were signed at: exits are looked for from there. No
+// entry means an older page signed them and the keeper does not hold them yet.
+const signedLedger = (user: string) => loadJson<number | null>(scope("signed", user), null);
+/** A page-only copy carries the rung number; the keeper gets the bare order. */
+const bare = ({ rung: _r, rungs: _n, ...order }: any) => order;
+async function handOver(user: string, ledger: number) {
+  await handToKeeper("/api/orders", loadOrders(user).map(bare));
+  localStorage.setItem(scope("signed", user), String(ledger));
+}
 function note(user: string, text: string, hash?: string) {
   const log = loadLog(user);
   if (log.at(-1)?.text === text && !hash) return;
@@ -338,38 +361,54 @@ function saveTx(user: string, step: Step, hash: string | void) {
   localStorage.setItem(scope("tx", user), JSON.stringify({ ...loadTxs(user), [step]: hash }));
 }
 
-let keeping = false;
-async function keeperTick() {
-  if (!wallet || keeping) return;
+let pastLineSince = 0;
+const NUDGE_AFTER_MS = 20_000;
+
+async function watchTick(line: number | undefined) {
+  if (!wallet) return;
   const user = wallet.address;
   const orders = loadOrders(user);
   if (!orders.length) return;
-  keeping = true;
-  try {
-    // The keeper tries the next rung only; the guard keeps the policy armed
-    // until the position is empty, so each rung can fire in turn.
-    const { rung: _r, rungs: _n, ...order } = orders[0];
-    const r = await api("/api/keeper", { order });
-    const rung = orders.length > 1 || orders[0].rung ? `rung ${orders[0].rung ?? 1} of ${orders[0].rungs ?? 1}: ` : "";
-    note(user, rung + r.text, r.hash);
-    if (r.status === "exited") {
-      const prev = (orders[0].rung ?? 1) > 1 ? loadExit(user) : null;
-      const amount = Number(/exited ([\d.]+) USDCx/.exec(r.text)?.[1] ?? 0);
-      const rec: ExitRecord = {
-        at: new Date().toISOString(),
-        text: rung + r.text,
-        hash: r.hash,
-        total: (prev?.total ?? 0) + amount,
-        count: (prev?.count ?? 0) + 1,
-      };
-      localStorage.setItem(scope("exit", user), JSON.stringify(rec));
-      toast("ok", rung ? `The keeper fired ${rung.slice(0, -2)}` : "The keeper fired your exit", r.text, r.hash ? `${cfg.explorer}/tx/${r.hash}` : undefined);
-      saveOrders(user, orders.slice(1));
-    } else if (r.done) saveOrders(user, []);
-  } catch (e) {
-    note(user, `keeper error: ${(e as Error).message}`);
-  } finally {
-    keeping = false;
+  let ledger = signedLedger(user);
+  if (ledger === null) {
+    ledger = (await chain.server.getLatestLedger()).sequence;
+    await handOver(user, ledger);
+  }
+  const rungs = orders.length;
+  const seen = loadExit(user)?.hashes ?? [];
+  const exits = await findExits(chain.server, guard.id, user, pool.id, ledger);
+  for (const x of exits.filter((e) => !seen.includes(e.hash))) {
+    const n = (loadExit(user)?.hashes?.length ?? 0) + 1;
+    const text = `${rungs > 1 ? `rung ${n} of ${rungs}: ` : ""}exited ${usd(x.amountOut)} USDCx to you at ${(x.utilBps / 100).toFixed(1)}% utilization`;
+    const prev = loadExit(user);
+    const rec: ExitRecord = {
+      at: x.at,
+      text,
+      hash: x.hash,
+      total: (prev?.total ?? 0) + Number(x.amountOut) / 1e7,
+      count: n,
+      hashes: [...(prev?.hashes ?? []), x.hash],
+    };
+    localStorage.setItem(scope("exit", user), JSON.stringify(rec));
+    note(user, text, x.hash);
+    toast("ok", rungs > 1 ? `The keeper fired rung ${n} of ${rungs}` : "The keeper fired your exit", text, `${cfg.explorer}/tx/${x.hash}`);
+    pastLineSince = 0;
+  }
+  if (exits.length >= rungs) return saveOrders(user, []);
+
+  if (line === undefined || poolUtil < line) {
+    pastLineSince = 0;
+    if (line !== undefined) note(user, "pool below your line; the hosted keeper is holding your order");
+    return;
+  }
+  pastLineSince ||= Date.now();
+  note(user, "pool past your line; the hosted keeper sends your exit on its next check");
+  // An order held for hours is checked less often. With the page open, ask
+  // for a check now. Two attempts cannot both pay: the order works once.
+  if (Date.now() - pastLineSince > NUDGE_AFTER_MS) {
+    pastLineSince = Date.now();
+    const r = await api("/api/keeper", { order: bare(orders[exits.length]) }).catch(() => null);
+    if (r?.status === "tripped-but-failed" && !/already used/.test(r.text)) note(user, r.text);
   }
 }
 
@@ -448,7 +487,7 @@ function renderSteps(m: Me | null) {
   else if (current) hint.innerHTML = `Next: <b>${NEXT[current]}</b>`;
   else if (poolUtil < (armedThreshold ?? 0)) {
     const t = tripTarget();
-    hint.innerHTML = `Your order is with the keeper. Press <b>${t === 9200 ? "Run 92%" : "Crunch 94%"}</b> to start a run and watch it leave.`;
+    hint.innerHTML = `The hosted keeper has your order, so you can close this tab. Press <b>${t === 9200 ? "Run 92%" : "Crunch 94%"}</b> to start a run and watch it leave.`;
   } else hint.innerHTML = "The pool is past your line. The keeper submits your exit on its next check.";
   if (exit && m && m.collateral === 0n) hint.innerHTML = "You're out. Press <b>Calm</b>, then deposit again to replay it.";
 }
@@ -511,8 +550,12 @@ async function refreshOnce() {
     const p = await api("/api/pool");
     bRate = BigInt(p.bRate ?? 1_000_000_000_000n);
     poolUtil = p.utilBps;
-    await keeperTick();
-    const m = await me();
+    let m = await me();
+    const line = m?.policy ? Number(m.policy.max_util_bps) : undefined;
+    const before = wallet ? loadExit(wallet.address)?.count : undefined;
+    // Its own failures (a dropped RPC request) must not hide the pool.
+    await watchTick(line).catch((e) => console.warn("exit check:", (e as Error).message));
+    if (wallet && loadExit(wallet.address)?.count !== before) m = await me();
     armedThreshold = m?.policy ? Number(m.policy.max_util_bps) : undefined;
     const free = BigInt(p.supplied) - BigInt(p.borrowed);
     const markers: Marker[] = [
@@ -636,13 +679,16 @@ const actions: Record<Step, () => Promise<string | void>> = {
       });
       orders.push(amounts.length > 1 ? { ...order, rung: i + 1, rungs: amounts.length } : order);
     }
+    localStorage.removeItem(scope("signed", w.address));
+    localStorage.removeItem(scope("exit", w.address));
     saveOrders(w.address, orders);
-    note(
-      w.address,
-      orders.length > 1
-        ? `signed a ladder of ${orders.length} exit orders; this page hands them to the keeper every 6 s`
-        : "signed an exit order; this page hands it to the keeper every 6 s",
-    );
+    try {
+      await handOver(w.address, latest);
+    } catch (e) {
+      saveOrders(w.address, []);
+      throw e;
+    }
+    note(w.address, orders.length > 1 ? `signed a ladder of ${orders.length} exit orders; the hosted keeper has them` : "signed an exit order; the hosted keeper has it");
   },
 };
 
@@ -758,7 +804,7 @@ async function autopilot() {
       const t = line < 9200 ? 9200 : 9400;
       if (!(await run(`Starting a run: borrower demand to ${t / 100}%`, stress(t), segButton(t)))) return;
     }
-    toast("info", "The run has started", "The keeper checks your order every 6 seconds. Watch your money move.");
+    toast("info", "The run has started", "The hosted keeper checks the pool about every 10 seconds. Watch your money move.");
   } catch (e) {
     toast("error", "Autopilot stopped", `${explain((e as Error).message)}. Press it again to continue.`);
   } finally {
@@ -768,7 +814,56 @@ async function autopilot() {
   }
 }
 
+// ---------------------------------------------------------------- try to break it
+
+const attackList = cases(attackTargets as Targets, guard as any, pool as any, cfg.keeper);
+const attackCount = attackList.filter((c) => c.expect !== null).length;
+
+function renderAttacks() {
+  $("#attack-list").innerHTML = attackList
+    .map(
+      (c) =>
+        `<li class="attack${c.expect === null ? " control" : ""}" data-attack="${c.id}"><div><h3>${esc(c.title)}</h3><p>${esc(c.how)}</p><p class="why" hidden>${esc(c.why)}</p></div><span class="verdict" role="status">not run</span></li>`,
+    )
+    .join("");
+}
+
+async function runAttacks() {
+  const btn = $("#attack-run");
+  if (btn.getAttribute("aria-busy")) return;
+  btn.setAttribute("aria-busy", "true");
+  let refused = 0;
+  let control = false;
+  for (const el of $$(".attack .verdict")) [el.textContent, el.className] = ["asking the chain…", "verdict"];
+  await Promise.all(
+    attackList.map(async (c) => {
+      const li = $(`[data-attack="${c.id}"]`);
+      const out = li.querySelector<HTMLElement>(".verdict")!;
+      try {
+        const r = await retry(() => runCase(chain.server, cfg.passphrase, cfg.keeper, c));
+        if (r.verdict === "refused") refused++;
+        if (c.expect === null) control = r.verdict === "paid";
+        const good = c.expect === null ? r.verdict === "paid" : r.verdict === "refused";
+        const word = c.expect === null ? (good ? "goes through" : "did not go through") : good ? "refused" : r.verdict === "paid" ? "WENT THROUGH" : "failed for another reason";
+        out.innerHTML = `${word}<code>${esc(r.chain)}</code>`;
+        out.className = `verdict ${good ? "safe" : "hot"}`;
+        li.querySelector<HTMLElement>(".why")!.hidden = !good;
+      } catch (e) {
+        out.textContent = `no answer: ${explain((e as Error).message)}`;
+        out.className = "verdict hot";
+      }
+    }),
+  );
+  $("#attack-sum").innerHTML =
+    `<b>${refused} of ${attackCount}</b> attacks refused with the expected error. ` +
+    (control ? "The unchanged order goes through." : "The unchanged order did not go through this time, most likely because someone already sent it (it pays its owner).");
+  btn.removeAttribute("aria-busy");
+}
+renderAttacks();
+
 // ---------------------------------------------------------------- wiring
+
+$("#attack-run").onclick = () => runAttacks();
 
 $("#use-burner").onclick = () => connect("burner");
 $("#use-freighter").onclick = () => connect("freighter");
@@ -810,7 +905,7 @@ $("#stale-reload").onclick = () => location.reload();
 document.addEventListener("visibilitychange", () => document.visibilityState === "visible" && checkDeployment());
 setInterval(checkDeployment, 30_000);
 
-for (const id of ["#use-burner", "#use-freighter", "#autopilot", "#nav-connect"]) $<HTMLButtonElement>(id).disabled = false;
+for (const id of ["#use-burner", "#use-freighter", "#autopilot", "#nav-connect", "#attack-run"]) $<HTMLButtonElement>(id).disabled = false;
 // Returning visitors pick up where they left off: a burner key from this
 // browser, or Freighter if it has already allowed this site (no popup).
 const lastWallet = localStorage.getItem(WALLET_KEY) ?? (localStorage.getItem("earnguard.burner") ? "burner" : "none");

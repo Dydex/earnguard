@@ -21,6 +21,7 @@
         <a href="#problem">Why</a>
         <a href="#play">Try it</a>
         <a href="#sign">What you sign</a>
+        <a href="#break">Break it</a>
         <a href="#proof">Proof</a>
         <a href="https://github.com/Dydex/earnguard" target="_blank" rel="noopener">Source</a>
       </div>
@@ -51,8 +52,9 @@
         </p>
         <div class="cta">
           <a class="btn primary lg" href="#play">Run the 2-minute demo</a>
-          <a class="btn ghost lg" href="#sign">What you sign</a>
+          <a class="btn ghost lg" href="#break">Try to break it</a>
         </div>
+        <div class="outcome" id="outcome" aria-label="Recorded result, with and without a guard"></div>
         <ul class="chips" id="hero-chips" aria-label="Facts">
           <li>Blend's mainnet contract bytes</li>
           <li>Exit goes to your address only</li>
@@ -91,7 +93,7 @@
         <li>
           <span class="beat-n">2</span>
           <h3>Lenders race for the door</h3>
-          <p>Past the cap, only withdrawals push utilization higher. Each one leaves less cash for the next.</p>
+          <p>Past the cap, utilization climbs as lenders withdraw, and slowly as interest builds up. Each withdrawal leaves less cash for the next.</p>
         </li>
         <li>
           <span class="beat-n warn">3</span>
@@ -172,7 +174,7 @@
             <li class="step" data-step="sign">
               <div class="step-body">
                 <h3>Sign the exit order</h3>
-                <p>One signature, held by the keeper. It can only send your USDCx to you.</p>
+                <p>One signature, held by the hosted keeper. It can only send your USDCx to you, and you can close this page.</p>
                 <label class="toggle"><input type="checkbox" id="t-ladder" /><span class="knob" aria-hidden="true"></span> sign a ladder: a third, a third, then the rest</label>
                 <p class="fine">When free cash is short, Blend refuses a withdrawal of everything, but a smaller rung can still get out.</p>
               </div>
@@ -211,7 +213,7 @@
           </div>
 
           <div class="panel" aria-labelledby="feed-title">
-            <div class="panel-head"><h3 id="feed-title">Keeper</h3><span class="muted small">checks your order every 6 s while this page is open</span></div>
+            <div class="panel-head"><h3 id="feed-title">Keeper</h3><span class="muted small">hosted: keeps watching after you close this page</span></div>
             <ul class="feed" id="keeper-log"><li class="empty">No order yet. Sign one in step 5.</li></ul>
           </div>
         </div>
@@ -260,6 +262,19 @@
           </div>
         </div>
       </div>
+    </section>
+
+    <section class="section" id="break" aria-labelledby="break-title">
+      <div class="section-head">
+        <div>
+          <p class="eyebrow">Try to break it</p>
+          <h2 class="section-title" id="break-title">You are the keeper. Try to steal the deposit.</h2>
+          <p class="muted">These use real signed orders from two test depositors. Your browser asks the live testnet contracts what would happen. No wallet, and nothing is spent.</p>
+        </div>
+        <button class="btn primary" id="attack-run" disabled>Run every attack</button>
+      </div>
+      <p class="attack-sum" id="attack-sum" aria-live="polite"></p>
+      <ul class="attacks" id="attack-list"></ul>
     </section>
 
     <section class="section" id="proof" aria-labelledby="proof-title">
