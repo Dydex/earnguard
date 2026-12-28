@@ -21,6 +21,7 @@
   "include": [
     "scripts/**/*.ts",
     "keeper/**/*.ts",
-    "app/**/*.ts"
+    "app/**/*.ts",
+    "analysis/**/*.ts"
   ]
 }
