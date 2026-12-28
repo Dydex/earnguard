@@ -1,0 +1,11 @@
+{
+ "date": "2026-11-06",
+ "pool": "CBAKAZUEJBAFA2DCGBRS2WKJT3FNIMJBHTFL76AY7XMAVEINQNNIQWAO",
+ "ledgers": 17280,
+ "first": 65327432,
+ "last": 65344711,
+ "missing": [],
+ "addresses": 11,
+ "reserve_changes": 231,
+ "seconds": 751
+}

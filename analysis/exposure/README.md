@@ -38,6 +38,9 @@ the full scan downloads on runners rather than on a laptop.
   utilization over the window, from every `ResData` change. Hours at or above
   85, 90, 95 and 99%, and the peak. This says whether a 90% guard would have
   fired at all in that window, and how often.
+- added after the complete run (same day), having seen the data: the reserve
+  held under $1M until 11 December 2026, so utilization is also reported for
+  the period since it passed $1M. The whole-window figures stay in RESULT.md.
 
 The same scanner, pointed at the YieldBlox pool for 21–23 February 2026, gives
 that pool's reserves ledger by ledger through the drain: how long they took
