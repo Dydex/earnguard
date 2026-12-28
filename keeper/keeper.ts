@@ -65,8 +65,11 @@ export async function tryOrder(keeper: Keypair, order: ExitOrder): Promise<TickR
   try {
     reason = await checkReason(guard, order, keeper.publicKey());
   } catch (e) {
-    // Disarmed, or the order already fired: the policy is gone.
-    return { order, status: "not-armed", error: explain(e instanceof Error ? e.message : String(e)) };
+    // Only the guard's own NotArmed retires an order. Anything else (a dropped
+    // RPC request, a lagging node) is thrown, so the caller tries again.
+    const error = explain(e instanceof Error ? e.message : String(e));
+    if (!error.startsWith("NotArmed")) throw e;
+    return { order, status: "not-armed", error };
   }
   if (reason === "Calm") return { order, status: "calm" };
 
