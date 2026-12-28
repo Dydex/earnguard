@@ -32,7 +32,7 @@ has no outside users yet, and no review round has been run.
 | To check | Do this |
 |---|---|
 | You want to see it first | demo video: planned, not recorded yet. Until then, the live app below shows the same flow in about two minutes. |
-| It's deployed | guard [`CCQLHSS5…AHDN`](https://stellar.expert/explorer/testnet/contract/CCQLHSS5P3SL457YU6PO77TAFYKYARBDHM6OJS7REPVY5K3MBIAPAHDN) (live app) and [`CA3CZJX4…56CO`](https://stellar.expert/explorer/testnet/contract/CA3CZJX4OSTTDB2LY6WNM2TZLBH5XTH4C2PPIKTOOANAYHSPGMTU56CO) (recorded run), both running `artifacts/earn_guard.wasm` (sha256 `3f2b00cf89c9cb93…`, compared against testnet: playground ✓, demo ✓). `npm run build:contracts` rebuilds it; CI compares the rebuilt bytes. |
+| It's deployed | guard [`CAPOQX6G…QKIG`](https://stellar.expert/explorer/testnet/contract/CAPOQX6GJBOBDJSEXINZ7DEHV2ISYTTKSON6FWZ2FMJERN4YMQTUQKIG) (live app) and [`CA3CZJX4…56CO`](https://stellar.expert/explorer/testnet/contract/CA3CZJX4OSTTDB2LY6WNM2TZLBH5XTH4C2PPIKTOOANAYHSPGMTU56CO) (recorded run), both running `artifacts/earn_guard.wasm` (sha256 `3f2b00cf89c9cb93…`, compared against testnet: playground ✓, demo ✓). `npm run build:contracts` rebuilds it; CI compares the rebuilt bytes. |
 | The mechanism fires | keeper exit [`a30ee157…c9ee`](https://stellar.expert/explorer/testnet/tx/a30ee1576613bd36bb073f81a620f5c037467c97b90dcf08b27abb912913c9ee) and the twin's refusal [`5212476f…42c6`](https://stellar.expert/explorer/testnet/tx/5212476f8c73221f29a65da6f1c0ab0bf59927bf2681bc4b2ba3ff93f7dd42c6) |
 | Try it yourself | open https://earnguard.vercel.app, click *Use a burner key*, run the five steps, then press **92%**: the keeper log shows your USDCx coming back |
 | Tests pass | `cargo test` (17 tests) |
@@ -44,13 +44,13 @@ has no outside users yet, and no review round has been run.
 
 <!-- facts:begin glance -->
 - **Theme:** open (Stellar Hacks: Full Orbit) · **network:** Stellar testnet; mainnet read-only
-- **Live app:** https://earnguard.vercel.app · guard [`CCQLHSS5…AHDN`](https://stellar.expert/explorer/testnet/contract/CCQLHSS5P3SL457YU6PO77TAFYKYARBDHM6OJS7REPVY5K3MBIAPAHDN) · pool [`CBU3BACU…FNL4`](https://stellar.expert/explorer/testnet/contract/CBU3BACU7SV6KPB4FYNNSRISUPLE6GO3LQTQRSPH3YLZRAGFW52MFNL4)
+- **Live app:** https://earnguard.vercel.app · guard [`CAPOQX6G…QKIG`](https://stellar.expert/explorer/testnet/contract/CAPOQX6GJBOBDJSEXINZ7DEHV2ISYTTKSON6FWZ2FMJERN4YMQTUQKIG) · pool [`CBU3BACU…FNL4`](https://stellar.expert/explorer/testnet/contract/CBU3BACU7SV6KPB4FYNNSRISUPLE6GO3LQTQRSPH3YLZRAGFW52MFNL4)
 - **Recorded run:** guard [`CA3CZJX4…56CO`](https://stellar.expert/explorer/testnet/contract/CA3CZJX4OSTTDB2LY6WNM2TZLBH5XTH4C2PPIKTOOANAYHSPGMTU56CO), 2026-12-28 ([deployments/testnet.json](deployments/testnet.json))
 - **Same bytes as mainnet:** Blend pool, backstop and factory wasm hashes match mainnet: pool ✓, backstop ✓, pool_factory ✓
 - **Tests:** 17 passing, 0 failing (`cargo test`; 16 on the guard, run against Blend's real v2 wasm)
 - **Security:** no review round, no paid audit ([docs/security-reviews.md](docs/security-reviews.md))
 - **Partners:** Blend (protocol the guard acts on) and Varial Earn (the pool it targets) are named, not partners. No partner integrations.
-- **Built:** all code written from 2026-12-24 (first commit `08f9441`), inside the window; 58 commits on 2026-12-24, 2026-12-27, 2026-12-28
+- **Built:** all code written from 2026-12-24 (first commit `08f9441`), inside the window; 65 commits on 2026-12-24, 2026-12-27, 2026-12-28
 - **Toolchain:** Rust 1.100.1 (rust-toolchain.toml), soroban-sdk 25, Node ≥ 22.18, @stellar/stellar-sdk 17
 <!-- facts:end -->
 
@@ -107,7 +107,7 @@ the reserve. Nothing is sent to mainnet and no funds are needed
 |---|---|
 | start: the pool as it was on mainnet | 85.87% |
 | a real depositor with $262.61 of USDC in the pool arms a 90% order | |
-| the largest debt-free holder in the pool ([`CBOOMLVN…5NBB`](https://stellar.expert/explorer/public/contract/CBOOMLVN6JY5AZT523EBAKLXJBNTZHXXLQEBPOKQEXC7WSC474325NBB)) withdraws $1,300,000 in $100,000 steps | 90.09% |
+| the largest debt-free holder in the pool, a contract account, withdraws $1,300,000 in $100,000 steps | 90.09% |
 | **the order fires: $262.61 back to the depositor's own account** | 90.09% |
 | the holder keeps withdrawing; Blend first refuses after $3,900,000 | 99.93% |
 | **a second real depositor with $265.43 and no order asks for everything: refused, 1207** | 99.99% |
@@ -115,7 +115,7 @@ the reserve. Nothing is sent to mainnet and no funds are needed
 26 ledger entries, read from mainnet in one call, run under Blend's deployed code; Earn Guard is the only code not from mainnet.
 Signatures are mocked (the [unit tests](contracts/earn-guard/src/test.rs) check them), the local host runs protocol 25 where mainnet runs 30,
 and one holder leaving stands in for a run. The cast came from the 140 pool positions the [depositor scan](analysis/exposure/README.md) had found;
-the two depositors are private accounts, so their addresses are only in the [fixture](contracts/earn-guard/tests/fixtures/mainnet-fixed.txt).
+no address is singled out here; all three are in the [fixture](contracts/earn-guard/tests/fixtures/mainnet-fixed.txt).
 <!-- facts:end -->
 
 We also scanned the hours after it, and the same hours a week earlier as a
@@ -156,7 +156,21 @@ The live mainnet pool that Varial Earn deposits into, read at mainnet ledger
 <!-- facts:end -->
 
 <!-- facts:begin exposure -->
-The depositor scan has not finished yet.
+Who is behind the free cash, read from every `Positions` change in the pool over 60 days
+(2026-10-29 to 2026-12-27) and each depositor's position at mainnet ledger 66234148:
+
+| Fixed v2.1 USDC | value |
+|---|---|
+| depositors found | 63, holding $27.71M (**99.98%** of the reserve) |
+| largest 1 / 5 / 10 | $13.86M / $27.41M / $27.60M |
+| **largest depositors whose USDC exceeds the $3.92M free** | **1**; the other 62 hold $13.85M |
+| depositors under $1,000 / under $10,000 | 38 / 48 |
+| utilization since the reserve passed $1M (2026-12-11, 403.1 hours) | at or above 85% for **95.6% of the time**; 1.5 hours at or above 90%; peak 90.10% (the borrow cap is 90%) |
+| before that, with at most $361,709 supplied | 99% or more on 6 days; peak 100.00% with $41,884 supplied |
+
+So one depositor holds more than all the free cash. If it leaves first, the other 62, 38 of them with under $1,000, wait for borrowers to repay. And since the money arrived, a 90% line is crossed only when depositors leave: borrowing stops at the cap.
+
+[Method, every address and amount](analysis/exposure/RESULT.md).
 <!-- facts:end -->
 
 Borrowers cannot push utilization past the 90% cap. Above 90%, it rises

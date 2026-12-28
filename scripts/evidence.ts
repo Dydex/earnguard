@@ -199,7 +199,8 @@ if (existsSync(exPath)) {
   for (const k of ["ledger", "days_scanned", "first_day", "last_day", "ledgers_scanned", "ledgers_missing", "depositors", "usdc_supplied", "usdc_free",
     "usdc_found", "coverage_pct", "top1_usdc", "top5_usdc", "top10_usdc", "top25_usdc", "k_largest_exceed_free", "rest_depositors", "rest_usdc",
     "under_1k", "under_10k", "util_window_hours", "util_hours_at_or_above_85", "util_hours_at_or_above_90", "util_hours_at_or_above_95",
-    "util_hours_at_or_above_99", "util_peak_bps", "util_peak_at"]) {
+    "util_hours_at_or_above_99", "util_peak_bps", "util_peak_at", "util_peak_supplied_usdc", "small_max_supplied_usdc", "small_days_at_or_above_99",
+    "large_since_at", "large_hours", "large_pct_time_at_or_above_85", "large_hours_at_or_above_90", "large_hours_at_or_above_95", "large_peak_bps"]) {
     put(`exposure.${k}`, x[k], exSrc);
   }
 }
@@ -352,13 +353,12 @@ const blocks: Record<string, () => string> = {
   fork: () => {
     if (!has("fork.exit_util_bps")) return "The mainnet fork replay has not been run yet.";
     const usd = (k: string) => `$${Number(get(k)).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
-    const acct = (k: string) => `[\`${short(get(k))}\`](${PUBLIC_EXPLORER}/${String(get(k)).startsWith("C") ? "contract" : "account"}/${get(k)})`;
     return [
       `| in the fork of mainnet ledger ${ledgerLink("fork.ledger")} (${String(get("fork.closed_at")).slice(0, 16).replace("T", " ")} UTC) | Fixed v2.1 USDC utilization |`,
       `|---|---|`,
       `| start: the pool as it was on mainnet | ${pct(get("fork.start_util_bps"), 2)} |`,
       `| a real depositor with ${usd("fork.guarded_usdc")} of USDC in the pool arms a 90% order | |`,
-      `| the largest debt-free holder in the pool (${acct("fork.large")}) withdraws ${usdWhole(get("fork.withdrawn_before_exit_usdc"))} in $100,000 steps | ${pct(get("fork.exit_util_bps"), 2)} |`,
+      `| the largest debt-free holder in the pool, a contract account, withdraws ${usdWhole(get("fork.withdrawn_before_exit_usdc"))} in $100,000 steps | ${pct(get("fork.exit_util_bps"), 2)} |`,
       `| **the order fires: ${usd("fork.exit_amount_usdc")} back to the depositor's own account** | ${pct(get("fork.exit_util_bps"), 2)} |`,
       `| the holder keeps withdrawing; Blend first refuses after ${usdWhole(get("fork.first_refusal_after_usdc"))} | ${pct(get("fork.first_refusal_util_bps"), 2)} |`,
       `| **a second real depositor with ${usd("fork.twin_usdc")} and no order asks for everything: refused, ${get("fork.twin_refused_code")}** | ${pct(get("fork.end_util_bps"), 2)} |`,
@@ -366,7 +366,7 @@ const blocks: Record<string, () => string> = {
       `${get("fork.entries")} ledger entries, read from mainnet in one call, run under Blend's deployed code; Earn Guard is the only code not from mainnet.`,
       `Signatures are mocked (the [unit tests](contracts/earn-guard/src/test.rs) check them), the local host runs protocol ${get("fork.protocol_version")} where mainnet runs ${get("fork.mainnet_protocol")},`,
       `and one holder leaving stands in for a run. The cast came from the ${get("fork.holders_scanned")} pool positions the [depositor scan](analysis/exposure/README.md) had found;`,
-      `the two depositors are private accounts, so their addresses are only in the [fixture](contracts/earn-guard/tests/fixtures/mainnet-fixed.txt).`,
+      `no address is singled out here; all three are in the [fixture](contracts/earn-guard/tests/fixtures/mainnet-fixed.txt).`,
     ].join("\n");
   },
 
@@ -386,7 +386,13 @@ const blocks: Record<string, () => string> = {
         ? `| largest depositors whose USDC exceeds the free cash | none |`
         : `| **largest depositors whose USDC exceeds the ${usdM(get("exposure.usdc_free"))} free** | **${k}**; the other ${n("exposure.rest_depositors")} hold ${usdM(get("exposure.rest_usdc"))} |`,
       `| depositors under $1,000 / under $10,000 | ${n("exposure.under_1k")} / ${n("exposure.under_10k")} |`,
-      `| utilization at or above 90% in the window | ${get("exposure.util_hours_at_or_above_90")} hours of ${get("exposure.util_window_hours")} (peak ${pct(get("exposure.util_peak_bps"), 2)}) |`,
+      `| utilization since the reserve passed $1M (${day(get("exposure.large_since_at"))}, ${n("exposure.large_hours")} hours) | at or above 85% for **${get("exposure.large_pct_time_at_or_above_85")}% of the time**; ${get("exposure.large_hours_at_or_above_90")} hours at or above 90%; peak ${pct(get("exposure.large_peak_bps"), 2)} (the borrow cap is 90%) |`,
+      `| before that, with at most ${usdWhole(get("exposure.small_max_supplied_usdc"))} supplied | 99% or more on ${get("exposure.small_days_at_or_above_99")} days; peak ${pct(get("exposure.util_peak_bps"), 2)} with ${usdWhole(get("exposure.util_peak_supplied_usdc"))} supplied |`,
+      ``,
+      k === null
+        ? `Free cash covers every depositor found.`
+        : `So ${k === 1 ? "one depositor holds" : `${k} depositors hold`} more than all the free cash. If ${k === 1 ? "it leaves" : "they leave"} first, the other ${n("exposure.rest_depositors")}, ` +
+          `${n("exposure.under_1k")} of them with under $1,000, wait for borrowers to repay. And since the money arrived, a 90% line is crossed only when depositors leave: borrowing stops at the cap.`,
       ``,
       `[Method, every address and amount](analysis/exposure/RESULT.md).`,
     ].join("\n");
