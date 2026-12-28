@@ -3,92 +3,266 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>Earn Guard</title>
+    <title>Earn Guard · a stop-loss for Blend deposits</title>
+    <meta name="description" content="Sign once. When a Blend pool starts running out of cash, a keeper sends your deposit back to your own wallet. Testnet demo on Stellar." />
+    <meta name="theme-color" content="#07090d" />
     <link rel="stylesheet" href="./style.css" />
-    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 16 16%22%3E%3Cpath d=%22M8 1l6 2.5v4c0 3.5-2.6 6.4-6 7.5-3.4-1.1-6-4-6-7.5v-4z%22 fill=%22%231f5f8b%22/%3E%3C/svg%3E" />
+    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 16 16%22%3E%3Cpath d=%22M8 1l6 2.5v4c0 3.5-2.6 6.4-6 7.5-3.4-1.1-6-4-6-7.5v-4z%22 fill=%22%232ee6a6%22/%3E%3C/svg%3E" />
   </head>
   <body>
-    <header>
-      <h1>Earn Guard</h1>
-      <p class="lede">
-        Stop-loss orders for Blend deposits. Sign once; a keeper submits your exit the moment the pool's
-        own numbers cross your thresholds. Funds can only go back to you.
-      </p>
+    <div class="glow" aria-hidden="true"></div>
+
+    <nav class="nav">
+      <a class="brand" href="#top" aria-label="Earn Guard home">
+        <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 1l6 2.5v4c0 3.5-2.6 6.4-6 7.5-3.4-1.1-6-4-6-7.5v-4z" /><path class="tick" d="M5 8.2l2 2 4-4.2" /></svg>
+        Earn Guard
+      </a>
+      <div class="nav-links">
+        <a href="#problem">Why</a>
+        <a href="#play">Try it</a>
+        <a href="#sign">What you sign</a>
+        <a href="#proof">Proof</a>
+        <a href="https://github.com/Dydex/earnguard" target="_blank" rel="noopener">Source</a>
+      </div>
+      <span class="pill net">testnet demo</span>
+    </nav>
+
+    <header class="hero" id="top">
+      <div class="hero-copy">
+        <p class="eyebrow">For Blend v2 depositors on Stellar</p>
+        <h1>A stop-loss for your <span class="hl">Blend deposit</span>.</h1>
+        <p class="lede">
+          Getting cash out of a lending pool is first come, first served. Earn Guard watches the pool's own numbers
+          and pulls your USDC back to your wallet the moment they cross your line. You sign once, and the money can
+          only go to you.
+        </p>
+        <div class="cta">
+          <a class="btn primary lg" href="#play">Run the 2-minute demo</a>
+          <a class="btn ghost lg" href="#sign">What you sign</a>
+        </div>
+        <ul class="chips" id="hero-chips" aria-label="Facts">
+          <li>Blend's mainnet contract bytes</li>
+          <li>Exit goes to your address only</li>
+          <li>Open source, MIT</li>
+        </ul>
+      </div>
+
+      <aside class="panel live" id="mainnet" aria-labelledby="mn-title">
+        <div class="panel-head">
+          <span class="live-dot" aria-hidden="true"></span>
+          <h2 id="mn-title">Mainnet right now</h2>
+          <span class="muted small">Blend Fixed v2.1 · USDC · the pool behind Varial Earn</span>
+        </div>
+        <div class="dial" id="mn-dial"></div>
+        <div class="door">
+          <div class="door-bar" id="mn-door"><span class="lent"></span><span class="free"></span></div>
+          <div class="door-legend">
+            <span><i class="sw lent"></i>lent out <b id="mn-borrowed">…</b></span>
+            <span><i class="sw free"></i>free to withdraw <b id="mn-free">…</b></span>
+          </div>
+        </div>
+        <p class="note" id="mn-note">Reading the pool from mainnet…</p>
+        <p class="meta" id="mn-meta"></p>
+      </aside>
     </header>
 
-    <main>
-      <section class="card" id="mainnet">
-        <div class="card-head">
-          <h2>Mainnet right now</h2>
-          <span class="tag">Blend v2.1 Fixed pool · the pool behind Varial Earn · read-only</span>
+    <section class="section" id="problem" aria-labelledby="problem-title">
+      <p class="eyebrow">The problem</p>
+      <h2 class="section-title" id="problem-title">In a run, the first lenders out get paid. The rest wait.</h2>
+      <ol class="beats">
+        <li>
+          <span class="beat-n">1</span>
+          <h3>Borrowers take the cash</h3>
+          <p>Utilization climbs as USDC is lent out. Blend stops new borrowing at the cap, but deposits can still leave.</p>
+        </li>
+        <li>
+          <span class="beat-n">2</span>
+          <h3>Lenders race for the door</h3>
+          <p>Past the cap, only withdrawals push utilization higher. Each one leaves less cash for the next.</p>
+        </li>
+        <li>
+          <span class="beat-n warn">3</span>
+          <h3>The door shuts at 100%</h3>
+          <p>Blend refuses the rest with error <code>1207</code> until borrowers repay. Varial's wallet code has a constant for exactly this case.</p>
+        </li>
+      </ol>
+      <p class="punch">Earn Guard puts you at the front of that line without anyone watching a screen.</p>
+    </section>
+
+    <section class="section" id="play" aria-labelledby="play-title">
+      <div class="section-head">
+        <div>
+          <p class="eyebrow">Try it · Stellar testnet</p>
+          <h2 class="section-title" id="play-title">Guard a deposit, then start a run.</h2>
+          <p class="muted">Your own position in a Blend v2 pool running mainnet's contract bytes. Test tokens only, nothing to install.</p>
         </div>
-        <div class="gauge" id="mn-gauge"></div>
-        <dl class="stats" id="mn-stats"><div><dt>loading</dt><dd>…</dd></div></dl>
-        <p class="note" id="mn-note"></p>
-      </section>
+        <button class="btn primary" id="autopilot" disabled>
+          <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4 2.5v11l9-5.5z" /></svg>
+          <span>Autopilot: do every step</span>
+        </button>
+      </div>
 
-      <section class="card" id="play">
-        <div class="card-head">
-          <h2>Try it on testnet</h2>
-          <span class="tag">your own Blend v2 pool (same contract bytes as mainnet) · test tokens only</span>
+      <div class="console">
+        <div class="col mission">
+          <div class="panel wallet" id="wallet">
+            <div class="wallet-row">
+              <button class="btn" id="use-burner" disabled>Use a burner key</button>
+              <button class="btn ghost" id="use-freighter" disabled>Varial / Freighter</button>
+            </div>
+            <p class="muted small" id="wallet-info">A burner key is created in this browser and never leaves it.</p>
+          </div>
+
+          <ol class="steps" id="steps">
+            <li class="step" data-step="fund">
+              <div class="step-body">
+                <h3>Open a testnet account</h3>
+                <p>Friendbot funds it with XLM, and you add a USDCx trustline.</p>
+                <a class="step-tx" hidden target="_blank" rel="noopener">view tx</a>
+              </div>
+              <button class="btn sm" disabled>Set up</button>
+            </li>
+            <li class="step" data-step="faucet">
+              <div class="step-body">
+                <h3>Get 100 test USDCx</h3>
+                <p>Sent by the playground's faucet.</p>
+                <a class="step-tx" hidden target="_blank" rel="noopener">view tx</a>
+              </div>
+              <button class="btn sm" disabled>Get</button>
+            </li>
+            <li class="step" data-step="deposit">
+              <div class="step-body">
+                <h3>Deposit into the pool</h3>
+                <p>As collateral, the way Varial Earn deposits for you.</p>
+                <a class="step-tx" hidden target="_blank" rel="noopener">view tx</a>
+              </div>
+              <button class="btn sm" disabled>Deposit</button>
+            </li>
+            <li class="step" data-step="arm">
+              <div class="step-body">
+                <h3>Set your line</h3>
+                <p>The guard stores it on chain and checks it again when the exit runs.</p>
+                <div class="policy">
+                  <label class="range">
+                    <span>Exit when utilization reaches <b><output id="o-util">90</output>%</b></span>
+                    <input type="range" id="t-util" min="50" max="93" step="1" value="90" />
+                  </label>
+                  <label class="range">
+                    <span>or the backstop has <b><output id="o-q4w">30</output>%</b> queued to leave</span>
+                    <input type="range" id="t-q4w" min="5" max="100" step="5" value="30" />
+                  </label>
+                  <label class="toggle"><input type="checkbox" id="t-ice" checked /><span class="knob" aria-hidden="true"></span> or the pool is put on ice</label>
+                </div>
+                <a class="step-tx" hidden target="_blank" rel="noopener">view tx</a>
+              </div>
+              <button class="btn sm" disabled>Arm</button>
+            </li>
+            <li class="step" data-step="sign">
+              <div class="step-body">
+                <h3>Sign the exit order</h3>
+                <p>One signature, held by the keeper. It can only send your USDCx to you.</p>
+              </div>
+              <button class="btn sm" disabled>Sign</button>
+            </li>
+          </ol>
+          <p class="hint" id="hint"></p>
         </div>
 
-        <div class="wallet" id="wallet">
-          <button id="use-burner" disabled>Use a burner key</button>
-          <button id="use-freighter" class="secondary" disabled>Connect Freighter</button>
-          <span id="wallet-info" class="muted"></span>
-        </div>
-
-        <ol class="steps" id="steps">
-          <li data-step="fund"><span>Get testnet XLM and a USDCx trustline</span><button disabled>Set up</button></li>
-          <li data-step="faucet"><span>Get 100 USDCx</span><button disabled>Get</button></li>
-          <li data-step="deposit"><span>Deposit 100 USDCx as collateral, like Varial Earn does</span><button disabled>Deposit</button></li>
-          <li data-step="arm">
-            <span>
-              Arm the guard: exit at
-              <label><input type="number" id="t-util" value="90" min="1" max="99" />% utilization</label>,
-              <label><input type="number" id="t-q4w" value="30" min="1" max="100" />% backstop queued</label>,
-              <label><input type="checkbox" id="t-ice" checked /> or on ice</label>
-            </span>
-            <button disabled>Arm</button>
-          </li>
-          <li data-step="sign"><span>Sign the exit order and hand it to the keeper</span><button disabled>Sign</button></li>
-        </ol>
-
-        <div class="split">
-          <div>
-            <h3>Testnet pool</h3>
-            <div class="gauge" id="tn-gauge"></div>
-            <dl class="stats" id="tn-stats"></dl>
-            <div class="stress">
-              <span class="muted">Borrower demand:</span>
-              <button data-util="5000" class="secondary">50%</button>
-              <button data-util="8500" class="secondary">85%</button>
-              <button data-util="9200">92%</button>
-              <button data-util="9400" class="secondary">94%</button>
+        <div class="col monitor">
+          <div class="panel" aria-labelledby="tn-title">
+            <div class="panel-head">
+              <h3 id="tn-title">Testnet pool</h3>
+              <span class="muted small">shared by everyone trying the demo</span>
+            </div>
+            <div class="dial" id="tn-dial"></div>
+            <div class="stress" role="group" aria-label="Borrower demand">
+              <span class="muted small">Borrower demand</span>
+              <div class="seg">
+                <button data-util="5000">Calm <small>50%</small></button>
+                <button data-util="8500">Busy <small>85%</small></button>
+                <button data-util="9200" class="hot">Run <small>92%</small></button>
+                <button data-util="9400" class="hot">Crunch <small>94%</small></button>
+              </div>
             </div>
           </div>
-          <div>
-            <h3>You</h3>
-            <dl class="stats" id="me-stats"><div><dt>wallet</dt><dd>not connected</dd></div></dl>
-            <h3>Keeper <small class="muted">runs while this page is open</small></h3>
-            <ul class="log" id="keeper-log"></ul>
+
+          <div class="panel money" aria-labelledby="money-title">
+            <div class="panel-head"><h3 id="money-title">Your money</h3><span class="state" id="guard-state">not armed</span></div>
+            <div class="buckets">
+              <div class="bucket" id="b-pool"><span class="b-label">in the pool</span><span class="b-val" id="m-pool">–</span><span class="b-unit">USDCx</span></div>
+              <div class="flow" id="flow" aria-hidden="true"><svg viewBox="0 0 60 16"><path d="M2 8h50m-6-5 6 5-6 5" /></svg></div>
+              <div class="bucket" id="b-wallet"><span class="b-label">in your wallet</span><span class="b-val" id="m-wallet">–</span><span class="b-unit">USDCx</span></div>
+            </div>
+            <div class="banner" id="exit-banner" hidden></div>
+          </div>
+
+          <div class="panel" aria-labelledby="feed-title">
+            <div class="panel-head"><h3 id="feed-title">Keeper</h3><span class="muted small">checks your order every 6 s while this page is open</span></div>
+            <ul class="feed" id="keeper-log"><li class="empty">No order yet. Sign one in step 5.</li></ul>
           </div>
         </div>
-        <p class="status" id="status"></p>
-      </section>
+      </div>
+    </section>
 
-      <section class="card how">
-        <h2>What you sign</h2>
-        <pre>EarnGuard.exit(you, pool, WITHDRAW_ALL, 0)
-  └─ BlendPool.submit(from=you, spender=you, to=you, [WithdrawCollateral])</pre>
-        <p>
-          One Soroban authorization entry covers both calls. Every argument is fixed by your signature, so a
-          keeper cannot change the amount or the recipient. <code>exit</code> re-reads the pool on chain and
-          reverts unless your thresholds are crossed. The order works once.
-        </p>
-      </section>
-    </main>
+    <section class="section" id="sign" aria-labelledby="sign-title">
+      <p class="eyebrow">What you sign</p>
+      <h2 class="section-title" id="sign-title">One signature. Every field is fixed to you.</h2>
+      <div class="sign-grid">
+        <div class="panel tree">
+          <div class="node">
+            <span class="fn">EarnGuard.exit</span>
+            <ul>
+              <li><span>user</span><b>you</b><i class="lock" title="fixed by your signature"></i></li>
+              <li><span>pool</span><b>this Blend pool</b><i class="lock" title="fixed by your signature"></i></li>
+              <li><span>amount</span><b>all of it</b><i class="lock" title="fixed by your signature"></i></li>
+            </ul>
+            <div class="node child">
+              <span class="fn">BlendPool.submit</span>
+              <ul>
+                <li><span>from</span><b>you</b><i class="lock" title="fixed by your signature"></i></li>
+                <li><span>spender</span><b>you</b><i class="lock" title="fixed by your signature"></i></li>
+                <li><span>to</span><b>you</b><i class="lock" title="fixed by your signature"></i></li>
+                <li><span>request</span><b>WithdrawCollateral</b><i class="lock" title="fixed by your signature"></i></li>
+              </ul>
+            </div>
+          </div>
+        </div>
+        <div class="can">
+          <div class="panel yes">
+            <h3>The keeper can</h3>
+            <ul>
+              <li>submit your order</li>
+              <li>pay the network fee</li>
+            </ul>
+          </div>
+          <div class="panel no">
+            <h3>The keeper cannot</h3>
+            <ul>
+              <li>change the amount or the recipient</li>
+              <li>fire it while the pool is calm: <code>exit</code> re-reads the pool in the same transaction</li>
+              <li>use it twice: Soroban records its nonce</li>
+              <li>use it after it expires: you choose the ledger</li>
+            </ul>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="section" id="proof" aria-labelledby="proof-title">
+      <p class="eyebrow">Proof</p>
+      <h2 class="section-title" id="proof-title">Every claim links to the chain or the repo.</h2>
+      <div class="proof" id="proof-grid"></div>
+    </section>
+
+    <footer class="footer">
+      <p>
+        Testnet demo with test tokens and a demo price feed. Mainnet numbers are live read-only calls. No audit or
+        review round has been run. Not affiliated with or endorsed by Blend, Varial or the Stellar Development
+        Foundation.
+      </p>
+      <p class="muted small">MIT · <a href="https://github.com/Dydex/earnguard" target="_blank" rel="noopener">source and README</a></p>
+    </footer>
+
+    <div class="toasts" id="toasts" aria-live="polite"></div>
     <script type="module" src="./main.ts"></script>
   </body>
 </html>
