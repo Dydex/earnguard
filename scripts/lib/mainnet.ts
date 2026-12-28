@@ -65,6 +65,10 @@ export interface Snapshot {
   q4wBps: number;
   status: number;
   maxUtilBps: number;
+  /** Turns b-tokens into USDC (12 decimals). */
+  bRate: bigint;
+  /** The USDC reserve's index in the pool, the key in a position's maps. */
+  usdcIndex: number;
 }
 
 export async function mainnetSnapshot(): Promise<Snapshot> {
@@ -88,7 +92,24 @@ export async function mainnetSnapshot(): Promise<Snapshot> {
     q4wBps: Number((BigInt(bstop.q4w_pct) * BPS) / SCALAR_7),
     status: Number(config.status),
     maxUtilBps: Number(BigInt(reserve.config.max_util) / 1000n),
+    bRate: BigInt(reserve.data.b_rate),
+    usdcIndex: Number(reserve.config.index),
   };
+}
+
+/** One address's USDC in the pool, both buckets, and whether it borrows anything there. */
+export async function mainnetDeposit(address: string, s: Snapshot): Promise<{ usdc: bigint; borrows: boolean }> {
+  return depositOf(await read<any>(MAINNET.pool, poolSpec, "get_positions", { address }), s);
+}
+
+/** The SDK hands a contract map over as a list of [key, value] pairs. */
+export function depositOf(
+  p: { collateral: [number, bigint][]; supply: [number, bigint][]; liabilities: [number, bigint][] },
+  s: Pick<Snapshot, "bRate" | "usdcIndex">,
+): { usdc: bigint; borrows: boolean } {
+  for (const k of ["collateral", "supply", "liabilities"] as const) if (!Array.isArray(p[k])) throw new Error(`unexpected position format (${k})`);
+  const bTokens = [...p.collateral, ...p.supply].reduce((sum, [k, v]) => (Number(k) === s.usdcIndex ? sum + BigInt(v) : sum), 0n);
+  return { usdc: (bTokens * s.bRate) / SCALAR_12, borrows: p.liabilities.some(([, v]) => BigInt(v) > 0n) };
 }
 
 /** Same order as the contract's trip_reason. */

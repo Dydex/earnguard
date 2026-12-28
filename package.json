@@ -12,7 +12,7 @@
     "keeper": "node keeper/keeper.ts",
     "canary": "node scripts/canary.ts",
     "attack": "node scripts/attack.ts",
-    "test:app": "node --test app/watch.test.ts app/replay.test.ts",
+    "test:app": "node --test app/watch.test.ts app/replay.test.ts app/deposit.test.ts",
     "typecheck": "tsc -p .",
     "snapshot": "node scripts/mainnet-snapshot.ts",
     "fork:snapshot": "node scripts/fork-snapshot.ts",
