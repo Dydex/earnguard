@@ -73,15 +73,39 @@ export async function freighterAllowed(): Promise<boolean> {
   }
 }
 
+const pause = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
+
+/** Varial is the wallet formerly called Freighter; it still answers
+ * freighter-api. */
 export async function freighterWallet(passphrase: string): Promise<Wallet> {
   const freighter = await import("@stellar/freighter-api");
-  const conn = await freighter.isConnected();
-  if (!conn.isConnected) throw new Error("Freighter is not installed in this browser.");
-  const access = await freighter.requestAccess();
+  // isConnected reports "not connected" when the extension takes over 2 s to
+  // answer, and also when it was updated under an open page. So one "no" is
+  // not trusted: ask for access straight away, keep checking for a sign of
+  // the wallet meanwhile, and once there is one give the person time to
+  // unlock and approve.
+  const looked = (async () => {
+    for (let i = 0; i < 4; i++) {
+      if ((await freighter.isConnected()).isConnected) return pause(120_000).then(() => "silent" as const);
+      await pause(500);
+    }
+    return "absent" as const;
+  })();
+  const asked = (async () => {
+    const a = await freighter.requestAccess();
+    return a.address || a.error ? a : looked; // an orphaned extension answers with neither
+  })();
+  const access = await Promise.race([asked, looked]);
+  if (access === "silent") throw new Error("Varial did not get an approval. Open it, unlock it, then connect again.");
+  if (access === "absent") {
+    throw new Error(
+      "Varial did not answer on this page. If it is installed, unlock it, allow it on this site and reload the page. If not, get it at varialwallet.com, or use a burner key.",
+    );
+  }
   if (access.error) throw new Error(String(access.error.message ?? access.error));
   const net = await freighter.getNetworkDetails();
   if (net.networkPassphrase !== passphrase) {
-    throw new Error("Switch Freighter to Testnet, then connect again.");
+    throw new Error("Switch Varial to Testnet, then connect again.");
   }
   const address = access.address;
   return {

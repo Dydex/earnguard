@@ -680,14 +680,25 @@ function renderWallet() {
   $("#use-freighter").classList.toggle("ghost", kind !== "freighter");
 }
 
-async function connect(kind: "burner" | "freighter") {
+let connecting = false;
+async function connect(kind: "burner" | "freighter", quiet = false) {
+  if (connecting) return;
+  connecting = true;
+  const btns = [$("#use-freighter"), $("#nav-connect")];
   try {
+    if (kind === "freighter") {
+      if (!quiet) toast("info", "Asking Varial", "Approve the connection in the extension. If it is locked, unlock it first.");
+      for (const b of btns) b.setAttribute("aria-busy", "true");
+    }
     wallet = kind === "burner" ? burnerWallet(cfg.passphrase) : await freighterWallet(cfg.passphrase);
     localStorage.setItem(WALLET_KEY, kind);
     renderWallet();
     await refresh();
   } catch (e) {
     toast("error", "Could not connect", (e as Error).message);
+  } finally {
+    connecting = false;
+    for (const b of btns) b.removeAttribute("aria-busy");
   }
 }
 
@@ -804,7 +815,7 @@ for (const id of ["#use-burner", "#use-freighter", "#autopilot", "#nav-connect"]
 // browser, or Freighter if it has already allowed this site (no popup).
 const lastWallet = localStorage.getItem(WALLET_KEY) ?? (localStorage.getItem("earnguard.burner") ? "burner" : "none");
 if (lastWallet === "burner" && localStorage.getItem("earnguard.burner")) await connect("burner");
-else if (lastWallet === "freighter" && (await freighterAllowed())) await connect("freighter");
+else if (lastWallet === "freighter" && (await freighterAllowed())) await connect("freighter", true);
 else {
   renderWallet();
   await refresh();
