@@ -1,0 +1,54 @@
+{
+  "at": "2026-12-28T15:09:47.756Z",
+  "guard": "CAPOQX6GJBOBDJSEXINZ7DEHV2ISYTTKSON6FWZ2FMJERN4YMQTUQKIG",
+  "attacks": 8,
+  "refused": 8,
+  "control": true,
+  "cases": [
+    {
+      "id": "honest",
+      "verdict": "paid",
+      "chain": "simulation succeeded"
+    },
+    {
+      "id": "recipient",
+      "verdict": "refused",
+      "chain": "Error(Auth, InvalidAction)"
+    },
+    {
+      "id": "bypass",
+      "verdict": "refused",
+      "chain": "Error(Auth, InvalidAction)"
+    },
+    {
+      "id": "amount",
+      "verdict": "refused",
+      "chain": "Error(Auth, InvalidAction)"
+    },
+    {
+      "id": "calm",
+      "verdict": "refused",
+      "chain": "Error(Contract, #2)"
+    },
+    {
+      "id": "replay",
+      "verdict": "refused",
+      "chain": "Error(Auth, ExistingValue)"
+    },
+    {
+      "id": "expired",
+      "verdict": "refused",
+      "chain": "Error(Auth, InvalidInput)"
+    },
+    {
+      "id": "rearm",
+      "verdict": "refused",
+      "chain": "Error(Auth, InvalidAction)"
+    },
+    {
+      "id": "disarm",
+      "verdict": "refused",
+      "chain": "Error(Auth, InvalidAction)"
+    }
+  ]
+}
