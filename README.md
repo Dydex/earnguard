@@ -14,10 +14,12 @@ to the depositor.
 <!-- facts:begin headline -->
 On testnet, running Blend's mainnet contract bytes, a guarded depositor got
 50.00 USDCx back the moment utilization crossed her 90% line
-([`a30ee157…c9ee`](https://stellar.expert/explorer/testnet/tx/a30ee1576613bd36bb073f81a620f5c037467c97b90dcf08b27abb912913c9ee)), and her unguarded twin's withdrawal, signed at the same
-moment, was refused on chain by Blend with error 1207 ([`5212476f…42c6`](https://stellar.expert/explorer/testnet/tx/5212476f8c73221f29a65da6f1c0ab0bf59927bf2681bc4b2ba3ff93f7dd42c6)).
+([`e52123ed…9479`](https://stellar.expert/explorer/testnet/tx/e52123ed804533e28a3fec413564e8dea43e11b493f862e12750c6d856fd9479)), and her unguarded twin's withdrawal, signed at the same
+moment, was refused on chain by Blend with error 1207 ([`63fe6e72…f3be`](https://stellar.expert/explorer/testnet/tx/63fe6e724a477cacd9dc21a9a91f147b436043088790b8a99b5e0280875af3be)).
 The pool behind Varial Earn holds $27.71M of USDC at
-85.9% utilization today.
+85.9% utilization today, and one depositor holds $13.86M of it, more than the $3.92M free ([scan](analysis/exposure/RESULT.md)).
+In a local replay of that pool's real mainnet state, the guard took a real depositor out at 90.09%
+and Blend refused a same-size depositor without one, error 1207 ([fork test](contracts/earn-guard/tests/mainnet_fork.rs)).
 On mainnet in February, the YieldBlox USDC reserve crossed 90% with $456,300 still free,
 79 minutes before it was down to $22 behind $7.02M of deposits ([timeline](analysis/exposure/yieldblox/RESULT.md)).
 No withdrawal was refused on chain in those hours, likely because wallets simulate first: the [kill test](killtests/refused-withdrawals/RESULT.md) found **0 refusals in 223 withdrawals**.
@@ -32,10 +34,10 @@ has no outside users yet, and no review round has been run.
 | To check | Do this |
 |---|---|
 | You want to see it first | demo video: planned, not recorded yet. Until then, the live app below shows the same flow in about two minutes. |
-| It's deployed | guard [`CAPOQX6G…QKIG`](https://stellar.expert/explorer/testnet/contract/CAPOQX6GJBOBDJSEXINZ7DEHV2ISYTTKSON6FWZ2FMJERN4YMQTUQKIG) (live app) and [`CA3CZJX4…56CO`](https://stellar.expert/explorer/testnet/contract/CA3CZJX4OSTTDB2LY6WNM2TZLBH5XTH4C2PPIKTOOANAYHSPGMTU56CO) (recorded run), both running `artifacts/earn_guard.wasm` (sha256 `3f2b00cf89c9cb93…`, compared against testnet: playground ✓, demo ✓). `npm run build:contracts` rebuilds it; CI compares the rebuilt bytes. |
-| The mechanism fires | keeper exit [`a30ee157…c9ee`](https://stellar.expert/explorer/testnet/tx/a30ee1576613bd36bb073f81a620f5c037467c97b90dcf08b27abb912913c9ee) and the twin's refusal [`5212476f…42c6`](https://stellar.expert/explorer/testnet/tx/5212476f8c73221f29a65da6f1c0ab0bf59927bf2681bc4b2ba3ff93f7dd42c6) |
+| It's deployed | guard [`CAPOQX6G…QKIG`](https://stellar.expert/explorer/testnet/contract/CAPOQX6GJBOBDJSEXINZ7DEHV2ISYTTKSON6FWZ2FMJERN4YMQTUQKIG) (live app) and [`CCLTEJO6…3TRZ`](https://stellar.expert/explorer/testnet/contract/CCLTEJO6ZR4JSYOJB664EBKO3ZAHMHER2UGWHTWHNXHEJZQRFAQ63TRZ) (recorded run), both running `artifacts/earn_guard.wasm` (sha256 `8e1d623ddb5ff8c5…`, compared against testnet: playground ✓, demo ✓). `npm run build:contracts` rebuilds it; CI compares the rebuilt bytes. |
+| The mechanism fires | keeper exit [`e52123ed…9479`](https://stellar.expert/explorer/testnet/tx/e52123ed804533e28a3fec413564e8dea43e11b493f862e12750c6d856fd9479) and the twin's refusal [`63fe6e72…f3be`](https://stellar.expert/explorer/testnet/tx/63fe6e724a477cacd9dc21a9a91f147b436043088790b8a99b5e0280875af3be) |
 | Try it yourself | open https://earnguard.vercel.app, click *Use a burner key*, run the five steps, then press **92%**: the keeper log shows your USDCx coming back |
-| Tests pass | `cargo test` (17 tests) |
+| Tests pass | `cargo test` (19 tests) |
 | The evidence reproduces | `npm run demo` replays the whole run on testnet; `npm run evidence` re-reads mainnet and rewrites every number in this README |
 | The reviews are real | none were run: [docs/security-reviews.md](docs/security-reviews.md) says so and lists what the tests cover |
 <!-- facts:end -->
@@ -45,12 +47,12 @@ has no outside users yet, and no review round has been run.
 <!-- facts:begin glance -->
 - **Theme:** open (Stellar Hacks: Full Orbit) · **network:** Stellar testnet; mainnet read-only
 - **Live app:** https://earnguard.vercel.app · guard [`CAPOQX6G…QKIG`](https://stellar.expert/explorer/testnet/contract/CAPOQX6GJBOBDJSEXINZ7DEHV2ISYTTKSON6FWZ2FMJERN4YMQTUQKIG) · pool [`CBU3BACU…FNL4`](https://stellar.expert/explorer/testnet/contract/CBU3BACU7SV6KPB4FYNNSRISUPLE6GO3LQTQRSPH3YLZRAGFW52MFNL4)
-- **Recorded run:** guard [`CA3CZJX4…56CO`](https://stellar.expert/explorer/testnet/contract/CA3CZJX4OSTTDB2LY6WNM2TZLBH5XTH4C2PPIKTOOANAYHSPGMTU56CO), 2026-12-28 ([deployments/testnet.json](deployments/testnet.json))
+- **Recorded run:** guard [`CCLTEJO6…3TRZ`](https://stellar.expert/explorer/testnet/contract/CCLTEJO6ZR4JSYOJB664EBKO3ZAHMHER2UGWHTWHNXHEJZQRFAQ63TRZ), 2026-12-28 ([deployments/testnet.json](deployments/testnet.json))
 - **Same bytes as mainnet:** Blend pool, backstop and factory wasm hashes match mainnet: pool ✓, backstop ✓, pool_factory ✓
-- **Tests:** 17 passing, 0 failing (`cargo test`; 16 on the guard, run against Blend's real v2 wasm)
+- **Tests:** 19 passing, 0 failing (`cargo test`; 17 on the guard, run against Blend's real v2 wasm)
 - **Security:** no review round, no paid audit ([docs/security-reviews.md](docs/security-reviews.md))
 - **Partners:** Blend (protocol the guard acts on) and Varial Earn (the pool it targets) are named, not partners. No partner integrations.
-- **Built:** all code written from 2026-12-24 (first commit `08f9441`), inside the window; 68 commits on 2026-12-24, 2026-12-27, 2026-12-28
+- **Built:** all code written from 2026-12-24 (first commit `08f9441`), inside the window; 69 commits on 2026-12-24, 2026-12-27, 2026-12-28
 - **Toolchain:** Rust 1.100.1 (rust-toolchain.toml), soroban-sdk 25, Node ≥ 22.18, @stellar/stellar-sdk 17
 <!-- facts:end -->
 
@@ -65,12 +67,12 @@ Recorded 2026-12-28 by `npm run demo` on our own testnet deployment of Blend v2
 
 | step | what happened | check |
 |---|---|---|
-| 1 | Alice arms a guard at 90% utilization and signs one exit order (arm fee 0.1390 XLM) | [`5c8d0f80…8115`](https://stellar.expert/explorer/testnet/tx/5c8d0f8066785e2350357c8ed188fedf24d4d222270dc210e42f9eb4a8fd8115) |
-| 2 | A borrower takes the pool to 85%: the keeper holds | [`50ed06a1…3714`](https://stellar.expert/explorer/testnet/tx/50ed06a11e5cbb511dacad65b5bd0f785f280d02a9039a9537ca001abf5c3714) |
-| 3 | The borrower takes it to 92%; Bob signs a full withdrawal while cash is still free | [`53345afa…e30f`](https://stellar.expert/explorer/testnet/tx/53345aface350fc50382dbdc74d4f4165404106e087488914a758254fa02e30f) |
-| 4 | **The keeper submits Alice's order: 0.00 → 50.00 USDCx** (exit fee 0.0046 XLM, paid by the keeper) | [`a30ee157…c9ee`](https://stellar.expert/explorer/testnet/tx/a30ee1576613bd36bb073f81a620f5c037467c97b90dcf08b27abb912913c9ee) |
-| 5 | **Bob's withdrawal lands next and is refused by Blend (error 1207); his wallet stays at 0.00** | [`5212476f…42c6`](https://stellar.expert/explorer/testnet/tx/5212476f8c73221f29a65da6f1c0ab0bf59927bf2681bc4b2ba3ff93f7dd42c6) |
-| 6 | Alice re-arms; her used order still fails (Soroban spent its nonce) | [`96061265…b4a3`](https://stellar.expert/explorer/testnet/tx/96061265ed822aa2d1e55e6cb0650e564c230f52c3d90e99a48afbc8fc5cb4a3) |
+| 1 | Alice arms a guard at 90% utilization and signs one exit order (arm fee 51.6242 XLM) | [`9b856ec7…e264`](https://stellar.expert/explorer/testnet/tx/9b856ec735c8bdb22fd200e4a71285bac69d2bb6bf01406265fdf248573ee264) |
+| 2 | A borrower takes the pool to 85%: the keeper holds | [`37875182…587f`](https://stellar.expert/explorer/testnet/tx/378751821ea9a4ef9bf79a1f16d70b0d439201261deee03e7dc465d7b546587f) |
+| 3 | The borrower takes it to 92%; Bob signs a full withdrawal while cash is still free | [`1aafb76d…abab`](https://stellar.expert/explorer/testnet/tx/1aafb76de4951c18e7467933585cb8d4fad6cfb54271014a7f3b7a1a4d44abab) |
+| 4 | **The keeper submits Alice's order: 0.00 → 50.00 USDCx** (exit fee 0.0047 XLM, paid by the keeper) | [`e52123ed…9479`](https://stellar.expert/explorer/testnet/tx/e52123ed804533e28a3fec413564e8dea43e11b493f862e12750c6d856fd9479) |
+| 5 | **Bob's withdrawal lands next and is refused by Blend (error 1207); his wallet stays at 0.00** | [`63fe6e72…f3be`](https://stellar.expert/explorer/testnet/tx/63fe6e724a477cacd9dc21a9a91f147b436043088790b8a99b5e0280875af3be) |
+| 6 | Alice re-arms; her used order still fails (Soroban spent its nonce) | [`7f0d85f3…f691`](https://stellar.expert/explorer/testnet/tx/7f0d85f3b8723fc608aa72e8f88833ffa58776811174707219610ff29c8ff691) |
 <!-- facts:end -->
 
 **On mainnet.** A refusal needs a run: in Blend v2 the 90% cap only limits
@@ -142,7 +144,7 @@ waits for borrowers to repay.
 
 <!-- facts:begin mainnet -->
 The live mainnet pool that Varial Earn deposits into, read at mainnet ledger
-[66232502](https://stellar.expert/explorer/public/ledger/66232502) on 2026-12-28 10:34 UTC
+[66234164](https://stellar.expert/explorer/public/ledger/66234164) on 2026-12-28 12:51 UTC
 (`npm run evidence` regenerates this table; `npm run snapshot` prints the same reads):
 
 | [Fixed v2.1](https://stellar.expert/explorer/public/contract/CBAKAZUEJBAFA2DCGBRS2WKJT3FNIMJBHTFL76AY7XMAVEINQNNIQWAO) USDC reserve | value |
@@ -220,7 +222,7 @@ sign exit order (offline) ──────────────────
                                                                      guard.check() == tripped
                                   guard.exit(user, pool, c, s) ◀──── submits order, pays fee
                                     ├─ re-reads the pool, refuses if calm
-                                    ├─ clears the policy (one-shot)
+                                    ├─ keeps the policy until the position is empty
                                     └─ pool.submit(user, user, user, [withdraw c, s])
                                          └─ USDC ─▶ user's wallet
 ```
@@ -276,7 +278,9 @@ because Blend rejects a withdrawal from an empty bucket (`1217`).
   90% therefore fires on the first sign of a run while cash is still free.
   It does not promise a full exit: if free cash is already smaller than the
   position, a smaller order still goes through
-  (`smaller_tranche_still_exits_when_liquidity_is_short`).
+  (`smaller_tranche_still_exits_when_liquidity_is_short`), and a ladder of
+  them fires rung by rung
+  (`ladder_of_orders_fires_in_turn_and_disarms_when_empty`).
 
 ## What each Stellar component did, in numbers
 
@@ -284,7 +288,7 @@ because Blend rejects a withdrawal from an empty bucket (`1217`).
 | Stellar component | what it does here | measured |
 |---|---|---|
 | Soroban authorization entry | the exit order: one signature covers `exit` and Blend's `submit` | signed once; reuse refused (demo step 6) |
-| Soroban contract (Earn Guard) | stores the policy, re-reads the pool, gates the exit | arm fee 0.1390 XLM; exit fee 0.0046 XLM, paid by the keeper |
+| Soroban contract (Earn Guard) | stores the policy, re-reads the pool, gates the exit | arm fee 51.6242 XLM; exit fee 0.0047 XLM, paid by the keeper |
 | Blend v2 pool `submit` | moves the USDC straight from the pool to the depositor | 0.00 → 50.00 USDCx in one transaction |
 | Blend pool factory `is_pool` | `arm` accepts only pools Blend itself deployed | mainnet Fixed v2.1: true |
 | Network config `max_entry_ttl` | caps how long a signed order can stay valid | 3,110,400 ledgers, about 180 days |
@@ -420,7 +424,7 @@ contracts that run the same bytes:
 | Blend pool ([vendor/blend-v2/pool.wasm](vendor/blend-v2/pool.wasm)) | `a41fc53d6753b6c0…` | [`CBAKAZUE…`](https://stellar.expert/explorer/public/contract/CBAKAZUEJBAFA2DCGBRS2WKJT3FNIMJBHTFL76AY7XMAVEINQNNIQWAO) | yes |
 | Blend backstop ([vendor/blend-v2/backstop.wasm](vendor/blend-v2/backstop.wasm)) | `c1f4502a757e25c6…` | [`CCS4AZ5O…`](https://stellar.expert/explorer/public/contract/CCS4AZ5ORM6VLLPJTJUFRNXWBMHOO3L5WHHRPL2ZMILE35ZDMQFHOQMJ) | yes |
 | Blend pool_factory ([vendor/blend-v2/pool_factory.wasm](vendor/blend-v2/pool_factory.wasm)) | `31328050548831f6…` | [`CACUXRNB…`](https://stellar.expert/explorer/public/contract/CACUXRNBUFV7BFPKUDLVJFQI6H7EHHNSJPOFJSCWJCYUUYMORM6C63AL) | yes |
-| Earn Guard ([artifacts/earn_guard.wasm](artifacts/earn_guard.wasm)) | `3f2b00cf89c9cb93…` | not deployed on mainnet | rebuild: `npm run build:contracts`; CI compares |
+| Earn Guard ([artifacts/earn_guard.wasm](artifacts/earn_guard.wasm)) | `8e1d623ddb5ff8c5…` | not deployed on mainnet | rebuild: `npm run build:contracts`; CI compares |
 <!-- facts:end -->
 
 ## Real vs mocked
@@ -441,7 +445,10 @@ contracts that run the same bytes:
   position, Blend refuses the full exit and the transaction reverts. You
   keep your policy and pay nothing. A smaller signed tranche can still go
   through (tested: `smaller_tranche_still_exits_when_liquidity_is_short`).
-  Signing a ladder of orders is the remedy.
+  The live app can sign a ladder (a third, a third, then the rest); the
+  guard keeps the policy armed until the position is empty, so the rungs
+  fire in turn (`ladder_of_orders_fires_in_turn_and_disarms_when_empty`).
+  Each signed order still works once: Soroban spends its nonce.
 - **Keeper liveness.** If no keeper is running, nothing happens. Anyone can
   run one, and an order is worthless to a keeper except as a service, so
   several keepers can hold the same order safely.

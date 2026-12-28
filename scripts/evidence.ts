@@ -242,7 +242,17 @@ const blocks: Record<string, () => string> = {
       `(${txLink("demo.tx.keeper_exit_alice")}), and her unguarded twin's withdrawal, signed at the same`,
       `moment, was refused on chain by Blend with error ${get("demo.bob_refusal_code")} (${txLink("demo.tx.bob_withdraw_refused")}).`,
       `The pool behind Varial Earn holds ${money(get("mainnet.usdc_supplied"))} of USDC at`,
-      `${pct(get("mainnet.util_bps"))} utilization today.`,
+      `${pct(get("mainnet.util_bps"))} utilization today${
+        has("exposure.k_largest_exceed_free") && get("exposure.k_largest_exceed_free") === 1
+          ? `, and one depositor holds ${usdM(get("exposure.top1_usdc"))} of it, more than the ${usdM(get("exposure.usdc_free"))} free ([scan](analysis/exposure/RESULT.md)).`
+          : "."
+      }`,
+      ...(has("fork.exit_util_bps")
+        ? [
+            `In a local replay of that pool's real mainnet state, the guard took a real depositor out at ${pct(get("fork.exit_util_bps"), 2)}`,
+            `and Blend refused a same-size depositor without one, error ${get("fork.twin_refused_code")} ([fork test](contracts/earn-guard/tests/mainnet_fork.rs)).`,
+          ]
+        : []),
       ...(has("yieldblox.cross_free")
         ? [
             `On mainnet in February, the YieldBlox USDC reserve crossed 90% with ${usdWhole(get("yieldblox.cross_free"))} still free,`,

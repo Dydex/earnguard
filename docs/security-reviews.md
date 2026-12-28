@@ -38,7 +38,10 @@ run against Blend's real v2 wasm (`cargo test`).
 - **A late keeper can lose the race.** The exit is a withdrawal like any
   other. If free cash is already smaller than the position, a full exit
   fails; smaller orders signed as a ladder still go through
-  (`smaller_tranche_still_exits_when_liquidity_is_short`).
+  (`smaller_tranche_still_exits_when_liquidity_is_short`,
+  `ladder_of_orders_fires_in_turn_and_disarms_when_empty`). Since
+  2026-12-28 the policy stays armed until the position is empty, so a
+  ladder's later rungs are not stranded by the first.
 - **Order lifetime.** A signed order is valid until the ledger it was signed
   for; the network caps that at `max_entry_ttl` (about 180 days).
 - **The guard trusts Blend's own state.** It reads utilization, the backstop
