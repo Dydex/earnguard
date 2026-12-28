@@ -19,6 +19,7 @@
       </a>
       <div class="nav-links">
         <a href="#problem">Why</a>
+        <a href="#check">Check mine</a>
         <a href="#play">Try it</a>
         <a href="#sign">What you sign</a>
         <a href="#break">Break it</a>
@@ -118,6 +119,22 @@
         </li>
       </ol>
       <p class="punch">Earn Guard puts you at the front of that line without anyone watching a screen.</p>
+    </section>
+
+    <section class="section" id="check" aria-labelledby="check-title">
+      <p class="eyebrow">Check my deposit · real mainnet pool</p>
+      <h2 class="section-title" id="check-title">Could you get your money out right now?</h2>
+      <p class="muted">Paste a Stellar address with USDC in Varial Earn's Blend pool, or type any amount. Nothing to connect or sign; it only reads the chain.</p>
+      <form class="ck-form" id="ck-form">
+        <input id="ck-input" aria-label="Stellar address or USDC amount" placeholder="G… address, or an amount like 1000" autocomplete="off" spellcheck="false" />
+        <button class="btn primary" id="ck-go">Check</button>
+      </form>
+      <div class="ck-try"><span class="muted small">or try</span>
+        <button class="btn sm" data-amount="1,000">$1,000</button>
+        <button class="btn sm" data-amount="1,000,000">$1,000,000</button>
+        <button class="btn sm" data-amount="5,000,000">$5,000,000</button>
+      </div>
+      <div class="panel ck-out" id="ck-out" aria-live="polite" hidden></div>
     </section>
 
     <section class="section" id="play" aria-labelledby="play-title">

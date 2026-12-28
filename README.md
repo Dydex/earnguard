@@ -26,6 +26,7 @@ repay. Whoever leaves first gets out, so someone has to be watching.
 | Do this | What you will see | Time |
 |---|---|---|
 | Open the [live app](https://earnguard.vercel.app) and drag the exit line | A real mainnet pool running out of cash on 22 February 2026, and when your guard would have fired | 30 seconds |
+| Open **[Check my deposit](https://earnguard.vercel.app/#check)** and type an amount, or paste an address that uses Varial Earn's pool | Whether the cash free on mainnet right now would cover it, and at what point it stops | 30 seconds |
 | Press **[Autopilot](https://earnguard.vercel.app/#play)** | A test account deposits, signs one exit order, borrowers rush in, and the money comes back. Real testnet transactions | 2 minutes |
 | Press **[Run every attack](https://earnguard.vercel.app/#break)** | You are the keeper, holding real signed orders. Try to steal, resize or replay them | 30 seconds |
 | Do the demo by hand, sign, **close the tab**, start the run from another window, and come back | The hosted keeper sent the money back while your page was closed | 3 minutes |
@@ -114,7 +115,7 @@ npm ci
 npm run demo       # a fresh testnet deployment, played end to end
 npm run app        # the live app, on http://localhost:8787
 npm run attack     # try to misuse real signed orders on the live guard (simulated)
-npm run test:app   # the hosted keeper's loop and the replay
+npm run test:app   # the hosted keeper's loop, the replay and the deposit check
 cargo test         # the contract, against Blend's real v2 wasm
 npm run evidence   # re-read mainnet and rewrite the numbers here and in docs/evidence.md
 ```

@@ -14,7 +14,7 @@ import type { IncomingMessage, ServerResponse } from "node:http";
 import { Keypair, Operation, StrKey } from "@stellar/stellar-sdk";
 import { TESTNET, balance, fund, invoke, loadAccount, read, send, server } from "../scripts/lib/net.ts";
 import { attach, type Deployment } from "../scripts/lib/stack.ts";
-import { mainnetSnapshot, type Snapshot } from "../scripts/lib/mainnet.ts";
+import { mainnetDeposit, mainnetSnapshot, type Snapshot } from "../scripts/lib/mainnet.ts";
 import { tryOrder, type TickResult } from "../keeper/keeper.ts";
 import { entryOf, type ExitOrder } from "../keeper/order.ts";
 import { nextDelay, stepOrders, type Dispatch, type Job } from "./watch.ts";
@@ -225,6 +225,13 @@ export function playground(state: State, dispatch: Dispatch) {
     return mainnetCache.s;
   }
 
+  /** What one address has in the mainnet pool. Read-only; the address is not logged or kept. */
+  async function deposit(address: string) {
+    if (!StrKey.isValidEd25519PublicKey(address) && !StrKey.isValidContract(address)) throw new HttpError(400, "not a Stellar address (G… or C…)");
+    const s = await mainnet();
+    return { ...(await mainnetDeposit(address, s)), supplied: s.supplied, borrowed: s.borrowed, ledger: s.ledger };
+  }
+
   const config = {
     network: "testnet",
     rpcUrl: TESTNET.rpcUrl,
@@ -246,6 +253,7 @@ export function playground(state: State, dispatch: Dispatch) {
       if (p === "/api/config") return json(res, 200, config, 300);
       if (p === "/api/pool") return json(res, 200, await poolState());
       if (p === "/api/mainnet") return json(res, 200, await mainnet(), 30);
+      if (p.startsWith("/api/deposit/")) return json(res, 200, await deposit(p.slice("/api/deposit/".length)));
       if (p === "/api/keeper" && !post) return json(res, 200, { keeper: keeper.publicKey() });
       if (p === "/api/keeper" && post) return json(res, 200, await keep((await body(req)).order));
       if (p === "/api/orders" && post) return json(res, 200, await hold((await body(req)).orders));

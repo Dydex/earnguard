@@ -4,6 +4,7 @@ import { findExits, handToKeeper } from "../../sdk/index.ts";
 import { cases, runCase, type Targets } from "../attacks.ts";
 import attackTargets from "../../deployments/attack-targets.json" with { type: "json" };
 import curveJson from "../../analysis/exposure/yieldblox/curve.json" with { type: "json" };
+import { cover, parseAmount } from "../deposit.ts";
 import { clock, firesAt, lowest, minutesToShut, parse, recovered } from "../replay.ts";
 import factsJson from "../../facts.json" with { type: "json" };
 
@@ -236,6 +237,67 @@ async function loadMainnet() {
     $("#mn-note").textContent = `Mainnet read failed: ${(e as Error).message}. Retrying in a minute.`;
   }
 }
+
+// ---------------------------------------------------------------- check my deposit
+//
+// Reads the mainnet pool, and one address's position if given. The arithmetic
+// is in app/deposit.ts.
+
+let checks = 0;
+const jump = [fact("yieldblox.before_util_bps"), fact("yieldblox.cross_util_bps")].map((v) => `${Math.round(Number(v) / 100)}%`).join(" to ");
+async function checkDeposit(input: string) {
+  const out = $("#ck-out");
+  const go = $<HTMLButtonElement>("#ck-go");
+  const text = input.trim();
+  const mine = ++checks;
+  const show = (html: string) => {
+    if (mine !== checks) return; // a newer check has started
+    out.hidden = false;
+    out.innerHTML = html;
+  };
+  const isAddress = /^[GC][A-Z2-7]{55}$/.test(text);
+  let amount = parseAmount(text);
+  if (!isAddress && amount === null) return show(`<p>That is not a Stellar address or an amount. Try <code>1000</code>, or an address that starts with G or C.</p>`);
+  go.setAttribute("aria-busy", "true");
+  try {
+    const r = await api(isAddress ? `/api/deposit/${text}` : "/api/mainnet");
+    if (isAddress) amount = BigInt(r.usdc);
+    if (!amount) return show(`<h3>No USDC in this pool</h3><p>${esc(short(text))} has no USDC in Blend's Fixed v2.1 pool, the one behind Varial Earn. Type an amount to see how it would fare.</p>`);
+    const c = cover(amount, BigInt(r.supplied), BigInt(r.borrowed));
+    const share = (n: bigint) => `$${usd(n, n < 1_000_0000000n ? 2 : 0)}`;
+    const util = (c.utilBps / 100).toFixed(1);
+    const line = c.latestLineBps === null ? null : c.latestLineBps / 100;
+    show(
+      `<div class="ck-head ${c.covered ? "ok" : "bad"}"><span class="k">${isAddress ? `${esc(short(text))} has` : "A deposit of"} ${share(amount)}</span>` +
+        `<h3>${c.covered ? "Yes, the cash is there right now." : "Not all at once."}</h3></div>` +
+        (c.covered
+          ? `<p>${share(c.free)} is free. If others take out <b>${share(c.room)}</b> before you, Blend refuses a full withdrawal until borrowers repay.</p>`
+          : `<p>Only ${share(c.free)} is free, so Blend would refuse a full withdrawal today. Smaller withdrawals could still go through, one after another, as cash comes back.</p>`) +
+        `<p>${
+          line !== null
+            ? `<b>At ${line}% lent out the free cash would still cover this${line < 99 ? `; at ${line + 1}% it would not` : ""}.</b> The pool is at ${util}% now. Set your line lower than ${line}%: on 22 February one step took a pool from ${jump} lent out.`
+            : c.covered
+              ? `<b>It only just fits.</b> The pool is at ${util}% now, and at the next whole percent less would be free than this deposit.`
+              : `<b>One exit order is not enough.</b> This is what a ladder of smaller orders is for.`
+        }</p>` +
+        (r.borrows ? `<p class="muted">This address also borrows from the pool, so its loan may limit how much it can take out.</p>` : "") +
+        `<p class="meta">mainnet ledger ${Number(r.ledger)} · assumes loans stay as they are and nobody is quicker at the line · Earn Guard is not on mainnet yet, so this only reads</p>`,
+    );
+  } catch (e) {
+    show(`<p>Could not read mainnet: ${esc((e as Error).message)}. Try again in a moment.</p>`);
+  } finally {
+    if (mine === checks) go.removeAttribute("aria-busy");
+  }
+}
+$("#ck-form").addEventListener("submit", (e) => {
+  e.preventDefault();
+  void checkDeposit($<HTMLInputElement>("#ck-input").value);
+});
+for (const b of $$<HTMLButtonElement>(".ck-try [data-amount]"))
+  b.addEventListener("click", () => {
+    $<HTMLInputElement>("#ck-input").value = b.dataset.amount!;
+    void checkDeposit(b.dataset.amount!);
+  });
 
 // ---------------------------------------------------------------- proof (from facts.json)
 
