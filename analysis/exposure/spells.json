@@ -1,0 +1,143 @@
+{
+ "count": 10,
+ "days": 6,
+ "first_day": "2026-11-02",
+ "last_day": "2026-12-06",
+ "total_minutes": 657,
+ "max_supplied_usdc": 53450,
+ "jumped_past_line": 6,
+ "longest": {
+  "from_ledger": 65263838,
+  "from_at": "2026-11-02 07:36:14Z",
+  "until_ledger": 65267114,
+  "until_at": "2026-11-02 12:09:14Z",
+  "minutes": 273.0,
+  "util_before_bps": 8903,
+  "free_before_usdc": 5728.88,
+  "lowest_free_usdc": 0.01,
+  "lowest_free_ledger": 65263838,
+  "supplied_usdc": 46495
+ },
+ "spells": [
+  {
+   "from_ledger": 65263838,
+   "from_at": "2026-11-02 07:36:14Z",
+   "until_ledger": 65267114,
+   "until_at": "2026-11-02 12:09:14Z",
+   "minutes": 273.0,
+   "util_before_bps": 8903,
+   "free_before_usdc": 5728.88,
+   "lowest_free_usdc": 0.01,
+   "lowest_free_ledger": 65263838,
+   "supplied_usdc": 46495
+  },
+  {
+   "from_ledger": 65267470,
+   "from_at": "2026-11-02 12:38:54Z",
+   "until_ledger": 65267754,
+   "until_at": "2026-11-02 13:02:34Z",
+   "minutes": 23.7,
+   "util_before_bps": 9547,
+   "free_before_usdc": 1985.64,
+   "lowest_free_usdc": 0.0,
+   "lowest_free_ledger": 65267487,
+   "supplied_usdc": 41884
+  },
+  {
+   "from_ledger": 65407688,
+   "from_at": "2026-11-10 15:28:02Z",
+   "until_ledger": 65408007,
+   "until_at": "2026-11-10 15:54:37Z",
+   "minutes": 26.6,
+   "util_before_bps": 9599,
+   "free_before_usdc": 1760.72,
+   "lowest_free_usdc": 260.71,
+   "lowest_free_ledger": 65407688,
+   "supplied_usdc": 42482
+  },
+  {
+   "from_ledger": 65412432,
+   "from_at": "2026-11-10 22:03:22Z",
+   "until_ledger": 65413486,
+   "until_at": "2026-11-10 23:31:12Z",
+   "minutes": 87.8,
+   "util_before_bps": 9497,
+   "free_before_usdc": 2162.28,
+   "lowest_free_usdc": 162.28,
+   "lowest_free_ledger": 65412432,
+   "supplied_usdc": 40996
+  },
+  {
+   "from_ledger": 65752570,
+   "from_at": "2026-11-30 14:29:14Z",
+   "until_ledger": 65752579,
+   "until_at": "2026-11-30 14:29:59Z",
+   "minutes": 0.8,
+   "util_before_bps": 8998,
+   "free_before_usdc": 4090.03,
+   "lowest_free_usdc": 90.02,
+   "lowest_free_ledger": 65752570,
+   "supplied_usdc": 36833
+  },
+  {
+   "from_ledger": 65798913,
+   "from_at": "2026-12-03 06:51:24Z",
+   "until_ledger": 65801121,
+   "until_at": "2026-12-03 09:55:25Z",
+   "minutes": 184.0,
+   "util_before_bps": 8996,
+   "free_before_usdc": 5958.7,
+   "lowest_free_usdc": 58.69,
+   "lowest_free_ledger": 65798913,
+   "supplied_usdc": 53450
+  },
+  {
+   "from_ledger": 65802082,
+   "from_at": "2026-12-03 11:15:30Z",
+   "until_ledger": 65802177,
+   "until_at": "2026-12-03 11:23:26Z",
+   "minutes": 7.9,
+   "util_before_bps": 9864,
+   "free_before_usdc": 727.38,
+   "lowest_free_usdc": 0.02,
+   "lowest_free_ledger": 65802082,
+   "supplied_usdc": 53154
+  },
+  {
+   "from_ledger": 65825779,
+   "from_at": "2026-12-04 20:10:28Z",
+   "until_ledger": 65825782,
+   "until_at": "2026-12-04 20:10:43Z",
+   "minutes": 0.3,
+   "util_before_bps": 8416,
+   "free_before_usdc": 9927.41,
+   "lowest_free_usdc": 0.01,
+   "lowest_free_ledger": 65825779,
+   "supplied_usdc": 52783
+  },
+  {
+   "from_ledger": 65854575,
+   "from_at": "2026-12-06 12:10:30Z",
+   "until_ledger": 65854589,
+   "until_at": "2026-12-06 12:11:40Z",
+   "minutes": 1.2,
+   "util_before_bps": 8372,
+   "free_before_usdc": 10208.93,
+   "lowest_free_usdc": 208.54,
+   "lowest_free_ledger": 65854575,
+   "supplied_usdc": 52722
+  },
+  {
+   "from_ledger": 65854681,
+   "from_at": "2026-12-06 12:19:20Z",
+   "until_ledger": 65855301,
+   "until_at": "2026-12-06 13:11:00Z",
+   "minutes": 51.7,
+   "util_before_bps": 8372,
+   "free_before_usdc": 10209.53,
+   "lowest_free_usdc": 416.83,
+   "lowest_free_ledger": 65854681,
+   "supplied_usdc": 52931
+  }
+ ]
+}
