@@ -1,32 +1,273 @@
 import { Chain, burnerWallet, explain, freighterWallet, type Config, type Wallet } from "./chain.ts";
 import { WITHDRAW_ALL, signExitOrder } from "../../keeper/order.ts";
+import factsJson from "../../facts.json" with { type: "json" };
+
+// ---------------------------------------------------------------- helpers
 
 const $ = <T extends HTMLElement = HTMLElement>(sel: string) => document.querySelector(sel) as T;
+const $$ = <T extends HTMLElement = HTMLElement>(sel: string) => [...document.querySelectorAll<T>(sel)];
 const usd = (stroops: bigint | string | number, digits = 2) =>
   (Number(stroops) / 1e7).toLocaleString("en-US", { minimumFractionDigits: digits, maximumFractionDigits: digits });
-const pct = (bps: number) => `${(bps / 100).toFixed(2)}%`;
+const millions = (stroops: bigint | string | number) => `$${(Number(stroops) / 1e13).toFixed(2)}M`;
+const short = (s: string) => `${s.slice(0, 6)}…${s.slice(-4)}`;
+const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]!);
 const api = async (path: string, body?: unknown) => {
   const r = await fetch(path, body === undefined ? {} : { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
   const j = await r.json();
   if (!r.ok) throw new Error(j.error ?? r.statusText);
   return j;
 };
+const REPO = "https://github.com/Dydex/earnguard/blob/main";
 
-function gauge(el: HTMLElement, utilBps: number, capBps: number, thresholdBps?: number, label = "your exit") {
-  const tripped = thresholdBps !== undefined && utilBps >= thresholdBps;
-  el.innerHTML = `
-    <div class="bar"><div class="fill ${tripped ? "hot" : ""}" style="width:${Math.min(100, utilBps / 100)}%"></div>
-      <div class="mark cap" style="left:${capBps / 100}%" title="borrow cap"><span>cap ${capBps / 100}%</span></div>
-      ${thresholdBps !== undefined ? `<div class="mark you" style="left:${thresholdBps / 100}%"><span>${label} ${thresholdBps / 100}%</span></div>` : ""}
-    </div>
-    <div class="gauge-label">utilization <b>${pct(utilBps)}</b></div>`;
+interface Fact {
+  key: string;
+  value: string | number | boolean;
+  source: string;
+}
+const facts = new Map((factsJson as Fact[]).map((f) => [f.key, f]));
+const fact = (k: string) => facts.get(k)?.value;
+const factSrc = (k: string) => facts.get(k)?.source ?? "";
+
+// ---------------------------------------------------------------- toasts
+
+function toast(kind: "ok" | "error" | "info", title: string, detail = "", href?: string) {
+  const el = document.createElement("div");
+  el.className = `toast ${kind}`;
+  el.innerHTML = `<b>${esc(title)}</b>${detail ? `<span>${esc(detail)}</span>` : ""}${href ? `<a href="${href}" target="_blank" rel="noopener">view transaction ↗</a>` : ""}`;
+  $("#toasts").append(el);
+  setTimeout(() => el.remove(), kind === "error" ? 12_000 : 7_000);
 }
 
-function stats(el: HTMLElement, rows: [string, string][]) {
-  el.innerHTML = rows.map(([k, v]) => `<div><dt>${k}</dt><dd>${v}</dd></div>`).join("");
+// ---------------------------------------------------------------- dial
+//
+// A half-circle utilization gauge. The value arc animates; the zones and
+// markers are rebuilt only when the markers change.
+
+interface Marker {
+  bps: number;
+  name: string;
+  cls: "you" | "cap" | "shut";
 }
 
-// ---------------------------------------------------------------- keeper
+const CX = 130;
+const CY = 128;
+const R = 108;
+const at = (v: number, r = R) => {
+  const t = Math.PI * (1 - Math.min(1, Math.max(0, v)));
+  return [CX + r * Math.cos(t), CY - r * Math.sin(t)] as const;
+};
+const arc = (a: number, b: number) => {
+  const [x1, y1] = at(a);
+  const [x2, y2] = at(b);
+  return `M${x1.toFixed(2)} ${y1.toFixed(2)} A${R} ${R} 0 0 1 ${x2.toFixed(2)} ${y2.toFixed(2)}`;
+};
+
+class Dial {
+  el: HTMLElement;
+  key = "";
+  shown = 0;
+  constructor(el: HTMLElement) {
+    this.el = el;
+    el.innerHTML = `<div class="dial-face"><div class="readout"><span class="big skeleton">00.0<small>%</small></span></div></div><div class="dial-foot"><span class="cap-text">&nbsp;</span></div>`;
+  }
+
+  update(utilBps: number, markers: Marker[], caption: string, state: { text: string; cls: string }) {
+    // Markers that would print on top of each other share one label.
+    const merged: (Marker & { label: string })[] = [];
+    for (const m of [...markers].sort((a, b) => a.bps - b.bps)) {
+      const prev = merged.at(-1);
+      if (prev && Math.abs(prev.bps - m.bps) < 250) prev.name = `${prev.name} · ${m.name}`;
+      else merged.push({ ...m, label: "" });
+    }
+    for (const m of merged) m.label = `${m.name} ${m.bps / 100}%`;
+    const you = markers.find((m) => m.cls === "you")?.bps;
+    const cap = markers.find((m) => m.cls === "cap")?.bps ?? 10_000;
+    const key = JSON.stringify(merged);
+    if (key !== this.key) {
+      this.key = key;
+      const first = you ?? cap;
+      const ticks = merged
+        .map((m) => {
+          const v = m.bps / 10_000;
+          const [x1, y1] = at(v, R - 13);
+          const [x2, y2] = at(v, R + 13);
+          const [tx, ty] = at(v, R + 24);
+          const anchor = v < 0.4 ? "end" : v > 0.6 ? "start" : "middle";
+          return `<g class="tick ${m.cls}"><line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}"/><text x="${tx}" y="${ty}" text-anchor="${anchor}">${esc(m.label)}</text></g>`;
+        })
+        .join("");
+      this.el.innerHTML = `
+        <div class="dial-face"><svg viewBox="-70 -16 400 150" role="img" aria-label="utilization gauge">
+          <path class="track" d="${arc(0, 1)}"/>
+          <path class="zone" stroke="var(--safe)" d="${arc(0, first / 10_000)}"/>
+          <path class="zone" stroke="var(--warn)" d="${arc(first / 10_000, Math.max(first, cap) / 10_000)}"/>
+          <path class="zone" stroke="var(--hot)" d="${arc(Math.max(first, cap) / 10_000, 1)}"/>
+          <path class="value" d="${arc(0, 1)}" pathLength="100" stroke-dasharray="0 100"/>
+          ${ticks}
+        </svg>
+        <div class="readout"><span class="big"></span></div></div>
+        <div class="dial-foot"><span class="cap-text"></span><span class="state"></span></div>`;
+    }
+    const value = this.el.querySelector<SVGPathElement>(".value")!;
+    const color = utilBps >= 9_950 ? "var(--hot)" : you !== undefined && utilBps >= you ? "var(--warn)" : utilBps >= cap ? "var(--hot)" : "var(--safe)";
+    requestAnimationFrame(() => {
+      value.setAttribute("stroke-dasharray", `${Math.max(0.01, utilBps / 100)} 100`);
+      value.setAttribute("stroke", color);
+    });
+    this.tween(utilBps / 100);
+    this.el.querySelector(".cap-text")!.textContent = caption;
+    const st = this.el.querySelector(".state")!;
+    st.textContent = state.text;
+    st.className = `state ${state.cls}`;
+  }
+
+  tween(to: number) {
+    const big = this.el.querySelector<HTMLElement>(".big")!;
+    const from = this.shown;
+    this.shown = to;
+    const t0 = performance.now();
+    const step = (t: number) => {
+      const k = Math.min(1, (t - t0) / 800);
+      const v = from + (to - from) * (1 - (1 - k) ** 3);
+      big.innerHTML = `${v.toFixed(1)}<small>%</small>`;
+      if (k < 1) requestAnimationFrame(step);
+    };
+    requestAnimationFrame(step);
+  }
+}
+
+// ---------------------------------------------------------------- mainnet
+
+const mnDial = new Dial($("#mn-dial"));
+const MAINNET_GUARD_EXAMPLE = 9000;
+
+async function loadMainnet() {
+  try {
+    const s = await api("/api/mainnet");
+    const free = BigInt(s.supplied) - BigInt(s.borrowed);
+    const over = s.utilBps >= MAINNET_GUARD_EXAMPLE;
+    mnDial.update(
+      s.utilBps,
+      [
+        { bps: MAINNET_GUARD_EXAMPLE, name: "guard", cls: "you" },
+        { bps: s.maxUtilBps, name: "cap", cls: "cap" },
+        { bps: 10_000, name: "door shuts", cls: "shut" },
+      ],
+      `of ${millions(s.supplied)} USDC is lent out`,
+      over ? { text: "a 90% guard would be leaving now", cls: "warn" } : { text: "calm", cls: "safe" },
+    );
+    $<HTMLElement>("#mn-door .lent").style.width = `${Math.min(100, s.utilBps / 100)}%`;
+    $("#mn-borrowed").textContent = millions(s.borrowed);
+    $("#mn-free").textContent = millions(free);
+    $("#mn-note").innerHTML =
+      `Only <b>${millions(free)}</b> stands between Varial Earn depositors and a refused withdrawal. ` +
+      `A guard set at 90% leaves while that cash is still there.`;
+    $("#mn-meta").innerHTML =
+      `read from mainnet ledger <a href="https://stellar.expert/explorer/public/ledger/${s.ledger}" target="_blank" rel="noopener">${s.ledger}</a> · ${new Date().toLocaleTimeString()}`;
+  } catch (e) {
+    $("#mn-note").textContent = `Mainnet read failed: ${(e as Error).message}. Retrying in a minute.`;
+  }
+}
+
+// ---------------------------------------------------------------- proof (from facts.json)
+
+function renderProof() {
+  const txLink = (k: string) => (fact(k) ? `<a href="${factSrc(k)}" target="_blank" rel="noopener">${short(String(fact(k)))} ↗</a>` : "");
+  const matches = ["pool", "backstop", "pool_factory"].filter((n) => fact(`wasm.${n}.matches_mainnet`) === true).length;
+  const refused = fact("killtest.stress.refused_1207");
+  const withdraws = fact("killtest.stress.withdraws");
+  const cards = [
+    {
+      k: "Guarded exit, on chain",
+      v: `${fact("demo.alice_usdc_before_exit")} → ${fact("demo.alice_usdc_after_exit")} USDCx`,
+      cls: "safe",
+      p: "In the recorded run the keeper submitted Alice's signed order at 92% utilization. One transaction, straight to her wallet.",
+      a: txLink("demo.tx.keeper_exit_alice"),
+    },
+    {
+      k: "Unguarded twin, refused",
+      v: `Blend error ${fact("demo.bob_refusal_code")}`,
+      cls: "hot",
+      p: "Bob signed a full withdrawal at the same moment. It landed after Alice's exit and Blend refused it on chain.",
+      a: txLink("demo.tx.bob_withdraw_refused"),
+    },
+    {
+      k: "Mainnet bytes",
+      v: `${matches} / 3 match`,
+      cls: matches === 3 ? "safe" : "hot",
+      p: "The Blend pool, backstop and factory wasm in the repo hash-match the contracts running on mainnet.",
+      a: `<a href="${REPO}/README.md#built-during-the-hackathon" target="_blank" rel="noopener">hash table ↗</a>`,
+    },
+    {
+      k: "Tests",
+      v: `${fact("tests.passed")} passing`,
+      cls: "",
+      p: "`cargo test` runs the guard against Blend's real v2 wasm, including the cases where a keeper tries to misuse an order.",
+      a: `<a href="${REPO}/docs/security-reviews.md" target="_blank" rel="noopener">what the tests cover ↗</a>`,
+    },
+    {
+      k: "Kill test, reported as is",
+      v: refused === undefined ? "running" : `${refused} of ${withdraws}`,
+      cls: "",
+      honest: true,
+      p: "Withdrawals Blend refused in the 2 hours after the YieldBlox drain. We needed at least one to claim mainnet victims; we found none, so we claim the mechanism only.",
+      a: `<a href="${REPO}/killtests/refused-withdrawals/RESULT.md" target="_blank" rel="noopener">criterion and result ↗</a>`,
+    },
+    {
+      k: "Cost to you",
+      v: `${fact("demo.arm_fee_xlm")} XLM`,
+      cls: "",
+      p: `One fee, to arm. The exit itself cost ${fact("demo.exit_fee_xlm")} XLM, paid by the keeper.`,
+      a: txLink("demo.tx.arm_alice"),
+    },
+  ];
+  $("#proof-grid").innerHTML = cards
+    .map(
+      (c) =>
+        `<div class="panel${c.honest ? " honest" : ""}"><span class="k">${c.k}</span><span class="v ${c.cls}">${esc(String(c.v))}</span><p>${esc(c.p).replace(/`([^`]+)`/g, "<code>$1</code>")}</p>${c.a}</div>`,
+    )
+    .join("");
+}
+
+renderProof();
+void loadMainnet();
+setInterval(loadMainnet, 60_000);
+
+// ---------------------------------------------------------------- testnet state
+
+const cfg = (await api("/api/config")) as Config;
+const chain = new Chain(cfg);
+const [guardSpec, poolSpec] = await Promise.all([chain.spec("guard"), chain.spec("pool")]);
+const guard = { id: cfg.contracts.guard, spec: guardSpec };
+const pool = { id: cfg.contracts.pool, spec: poolSpec };
+const tnDial = new Dial($("#tn-dial"));
+let wallet: Wallet | null = null;
+let armedThreshold: number | undefined;
+let busy = false;
+let autopiloting = false;
+let poolUtil = 0;
+let readFailures = 0;
+// Blend positions are in b-tokens; the pool's bRate (12 decimals) converts them.
+let bRate = 1_000_000_000_000n;
+
+const STEPS = ["fund", "faucet", "deposit", "arm", "sign"] as const;
+type Step = (typeof STEPS)[number];
+const TITLES: Record<Step, string> = {
+  fund: "Opening a testnet account",
+  faucet: "Getting 100 USDCx",
+  deposit: "Depositing",
+  arm: "Arming the guard",
+  sign: "Signing the exit order",
+};
+const NEXT: Record<Step, string> = {
+  fund: "open a testnet account",
+  faucet: "get 100 test USDCx",
+  deposit: "deposit into the pool",
+  arm: "set your line and arm the guard",
+  sign: "sign the exit order",
+};
+
+// ---------------------------------------------------------------- browser storage
 //
 // The signed exit order stays in this browser. While the page is open it
 // posts the order to /api/keeper every few seconds; the server's keeper
@@ -38,18 +279,36 @@ interface LogLine {
   text: string;
   hash?: string;
 }
-const orderKey = (user: string) => `earnguard.order.${user}.${cfg.contracts.guard}`;
-const logKey = (user: string) => `earnguard.log.${user}.${cfg.contracts.guard}`;
+interface ExitRecord {
+  at: string;
+  text: string;
+  hash?: string;
+}
+const scope = (kind: string, user: string) => `earnguard.${kind}.${user}.${cfg.contracts.guard}`;
+const loadJson = <T>(k: string, d: T): T => {
+  const s = localStorage.getItem(k);
+  try {
+    return s ? (JSON.parse(s) as T) : d;
+  } catch {
+    return d;
+  }
+};
 const loadOrder = (user: string) => {
-  const s = localStorage.getItem(orderKey(user));
+  const s = localStorage.getItem(scope("order", user));
   return s && s.startsWith("{") ? JSON.parse(s) : null;
 };
-const loadLog = (user: string): LogLine[] => JSON.parse(localStorage.getItem(logKey(user)) ?? "[]");
+const loadLog = (user: string) => loadJson<LogLine[]>(scope("log", user), []);
+const loadTxs = (user: string) => loadJson<Partial<Record<Step, string>>>(scope("tx", user), {});
+const loadExit = (user: string) => loadJson<ExitRecord | null>(scope("exit", user), null);
 function note(user: string, text: string, hash?: string) {
   const log = loadLog(user);
   if (log.at(-1)?.text === text && !hash) return;
   log.push({ at: new Date().toISOString(), text, hash });
-  localStorage.setItem(logKey(user), JSON.stringify(log.slice(-30)));
+  localStorage.setItem(scope("log", user), JSON.stringify(log.slice(-30)));
+}
+function saveTx(user: string, step: Step, hash: string | void) {
+  if (!hash) return;
+  localStorage.setItem(scope("tx", user), JSON.stringify({ ...loadTxs(user), [step]: hash }));
 }
 
 let keeping = false;
@@ -62,7 +321,11 @@ async function keeperTick() {
   try {
     const r = await api("/api/keeper", { order });
     note(user, r.text, r.hash);
-    if (r.done) localStorage.removeItem(orderKey(user));
+    if (r.status === "exited") {
+      localStorage.setItem(scope("exit", user), JSON.stringify({ at: new Date().toISOString(), text: r.text, hash: r.hash }));
+      toast("ok", "The keeper fired your exit", r.text, r.hash ? `${cfg.explorer}/tx/${r.hash}` : undefined);
+    }
+    if (r.done) localStorage.removeItem(scope("order", user));
   } catch (e) {
     note(user, `keeper error: ${(e as Error).message}`);
   } finally {
@@ -70,58 +333,12 @@ async function keeperTick() {
   }
 }
 
-function setStatus(text: string, kind: "info" | "error" | "ok" = "info") {
-  const el = $("#status");
-  el.textContent = text;
-  el.className = `status ${kind}`;
-}
-
-// ---------------------------------------------------------------- mainnet
-
-async function loadMainnet() {
-  try {
-    const s = await api("/api/mainnet");
-    gauge($("#mn-gauge"), s.utilBps, s.maxUtilBps, 9000, "example guard");
-    const free = BigInt(s.supplied) - BigInt(s.borrowed);
-    stats($("#mn-stats"), [
-      ["USDC supplied", `$${usd(s.supplied, 0)}`],
-      ["borrowed", `$${usd(s.borrowed, 0)}`],
-      ["free to withdraw", `$${usd(free, 0)}`],
-      ["backstop queued", pct(s.q4wBps)],
-      ["status", s.status <= 1 ? "active" : s.status < 6 ? "on ice / frozen" : "setup"],
-      ["ledger", String(s.ledger)],
-    ]);
-    $("#mn-note").textContent =
-      `Borrowers cannot push utilization past the ${s.maxUtilBps / 100}% cap; above it, only lenders leaving raise it. ` +
-      `A guard at 90% fires on that first sign of a run, while $${usd(free, 0)} is still there to take.`;
-  } catch (e) {
-    $("#mn-note").textContent = `Mainnet read failed: ${(e as Error).message}`;
-  }
-}
-
-// ---------------------------------------------------------------- testnet
-
-const cfg = (await api("/api/config")) as Config;
-const chain = new Chain(cfg);
-const [guardSpec, poolSpec] = await Promise.all([chain.spec("guard"), chain.spec("pool")]);
-const guard = { id: cfg.contracts.guard, spec: guardSpec };
-const pool = { id: cfg.contracts.pool, spec: poolSpec };
-let wallet: Wallet | null = null;
-let armedThreshold: number | undefined;
-
-/** The USDCx contract refuses a balance query without a trustline. */
-async function trusts(address: string) {
-  return chain.hasTrustline(cfg.assets.usdc, address);
-}
-
-/** Blend positions map reserve index -> amount; the SDK decodes a Soroban
- * Map as [key, value] pairs. USDCx is reserve 0. */
-// Blend positions are in b-tokens; the pool's bRate (12 decimals) converts them.
-let bRate = 1_000_000_000_000n;
+// ---------------------------------------------------------------- your position
 
 function collateralOf(positions: any): bigint {
   const c = positions?.collateral;
   if (!c) return 0n;
+  // The SDK decodes a Soroban Map as [key, value] pairs. USDCx is reserve 0.
   const pairs: [number, bigint][] = c instanceof Map ? [...c.entries()] : Array.isArray(c) ? c : Object.entries(c);
   const hit = pairs.find(([k]) => Number(k) === 0);
   return hit ? BigInt(hit[1]) : 0n;
@@ -141,7 +358,8 @@ async function me(): Promise<Me | null> {
   const exists = await chain.exists(wallet.address);
   if (!exists) return { exists, trusts: false, usdc: 0n, collateral: 0n, policy: null, orderSent: false };
   const [t, usdc, positions, policy] = await Promise.all([
-    trusts(wallet.address),
+    // The USDCx contract refuses a balance query without a trustline.
+    chain.hasTrustline(cfg.assets.usdc, wallet.address),
     chain.balance(cfg.assets.usdc, wallet.address),
     chain.view<any>(pool.id, poolSpec, "get_positions", { address: wallet.address }, wallet.address).catch(() => null),
     chain.view<any>(guard.id, guardSpec, "policy", { user: wallet.address, pool: pool.id }, wallet.address).catch(() => null),
@@ -150,124 +368,185 @@ async function me(): Promise<Me | null> {
   return { exists, trusts: t, usdc, collateral: collateralOf(positions), policy: policy ?? null, orderSent };
 }
 
-function stepButton(name: string) {
-  return $(`[data-step="${name}"] button`) as HTMLButtonElement;
-}
-
-function markSteps(m: Me | null) {
-  const done = {
+function doneSteps(m: Me | null): Record<Step, boolean> {
+  return {
     fund: !!m?.exists && !!m?.trusts,
     faucet: !!m && (m.usdc > 0n || m.collateral > 0n),
     deposit: !!m && m.collateral > 0n,
     arm: !!m?.policy,
     sign: !!m?.orderSent,
   };
-  const order = ["fund", "faucet", "deposit", "arm", "sign"] as const;
-  let firstOpen = true;
-  for (const s of order) {
+}
+const nextStep = (m: Me | null) => STEPS.find((s) => !doneSteps(m)[s]);
+const stepButton = (s: Step) => $<HTMLButtonElement>(`[data-step="${s}"] > button`);
+const tripTarget = () => ((armedThreshold ?? 9000) < 9200 ? 9200 : 9400);
+
+function renderSteps(m: Me | null) {
+  const done = doneSteps(m);
+  const current = wallet ? nextStep(m) : undefined;
+  const txs = wallet ? loadTxs(wallet.address) : {};
+  let reached = false;
+  for (const s of STEPS) {
     const li = $(`[data-step="${s}"]`);
     li.classList.toggle("done", done[s]);
-    const btn = stepButton(s);
-    const enabled = !!wallet && !done[s] && firstOpen;
-    btn.disabled = !enabled;
-    if (!done[s]) firstOpen = false;
+    li.classList.toggle("current", s === current);
+    li.classList.toggle("locked", !wallet || (reached && s !== current));
+    if (s === current) reached = true;
+    stepButton(s).disabled = busy || autopiloting || s !== current;
+    const a = li.querySelector<HTMLAnchorElement>(".step-tx");
+    if (a) {
+      const h = done[s] ? txs[s] : undefined;
+      a.hidden = !h;
+      if (h) a.href = `${cfg.explorer}/tx/${h}`;
+    }
   }
-  // Re-arming is allowed after an exit order fires.
-  if (m && m.collateral > 0n && !m.policy) stepButton("arm").disabled = !(done.fund && done.deposit);
+  for (const id of ["#t-util", "#t-q4w", "#t-ice"]) $<HTMLInputElement>(id).disabled = current !== "arm" || busy || autopiloting;
+
+  const exit = wallet ? loadExit(wallet.address) : null;
+  const hint = $("#hint");
+  if (!wallet) hint.innerHTML = "Start with a burner key, or press <b>Autopilot</b> to run every step for you.";
+  else if (current) hint.innerHTML = `Next: <b>${NEXT[current]}</b>`;
+  else if (poolUtil < (armedThreshold ?? 0)) {
+    const t = tripTarget();
+    hint.innerHTML = `Your order is with the keeper. Press <b>${t === 9200 ? "Run 92%" : "Crunch 94%"}</b> to start a run and watch it leave.`;
+  } else hint.innerHTML = "The pool is past your line. The keeper submits your exit on its next check.";
+  if (exit && m && m.collateral === 0n) hint.innerHTML = "You're out. Press <b>Calm</b>, then deposit again to replay it.";
 }
 
-async function refresh() {
+function renderMoney(m: Me | null) {
+  const exit = wallet ? loadExit(wallet.address) : null;
+  const out = !!exit && !!m && m.collateral === 0n;
+  $("#m-pool").textContent = m ? usd((m.collateral * bRate) / 1_000_000_000_000n) : "–";
+  $("#m-wallet").textContent = m ? usd(m.usdc) : "–";
+  $("#b-wallet").classList.toggle("lit", out);
+  $("#flow").className = `flow ${out ? "done" : m?.orderSent ? "armed" : ""}`;
+  const st = $("#guard-state");
+  if (out) [st.textContent, st.className] = ["exited", "state safe"];
+  else if (m?.policy && m.orderSent) [st.textContent, st.className] = [`armed at ${m.policy.max_util_bps / 100}% · keeper holds order`, "state safe"];
+  else if (m?.policy) [st.textContent, st.className] = [`armed at ${m.policy.max_util_bps / 100}% · order not signed`, "state warn"];
+  else [st.textContent, st.className] = ["not armed", "state"];
+
+  const banner = $("#exit-banner");
+  const wasHidden = banner.hidden;
+  banner.hidden = !out;
+  if (out && exit) {
+    const amount = /exited ([\d.]+) USDCx/.exec(exit.text)?.[1];
+    banner.innerHTML =
+      `<b>You're out.</b> ${amount ? `${amount} USDCx` : "Your deposit"} went back to your wallet in one transaction, ` +
+      `submitted by the keeper, who also paid the fee.${exit.hash ? ` <a href="${cfg.explorer}/tx/${exit.hash}" target="_blank" rel="noopener">view exit ↗</a>` : ""}`;
+    if (wasHidden) {
+      banner.classList.remove("show");
+      void banner.offsetWidth;
+      banner.classList.add("show");
+    }
+  }
+}
+
+function renderFeed() {
+  const lines = wallet ? loadLog(wallet.address) : [];
+  const cls = (t: string) => (/exited/.test(t) ? "ok" : /refused|failed|error|expired|gone/.test(t) ? "bad" : /signed/.test(t) ? "info" : "");
+  $("#keeper-log").innerHTML =
+    lines
+      .slice(-12)
+      .reverse()
+      .map(
+        (l) =>
+          `<li class="${cls(l.text)}"><span>${esc(l.text)}${l.hash ? ` <a href="${cfg.explorer}/tx/${l.hash}" target="_blank" rel="noopener">tx ↗</a>` : ""}</span><time>${new Date(l.at).toLocaleTimeString()}</time></li>`,
+      )
+      .join("") || `<li class="empty">No order yet. Sign one in step 5.</li>`;
+}
+
+function renderStress() {
+  for (const b of $$<HTMLButtonElement>(".seg button")) {
+    b.disabled = busy || autopiloting;
+    b.classList.toggle("active", Math.abs(Number(b.dataset.util) - poolUtil) <= 150);
+  }
+  $<HTMLButtonElement>("#autopilot").disabled = busy || autopiloting;
+}
+
+async function refreshOnce() {
   try {
     const p = await api("/api/pool");
     bRate = BigInt(p.bRate ?? 1_000_000_000_000n);
-    gauge($("#tn-gauge"), p.utilBps, p.maxUtilBps, armedThreshold);
-    stats($("#tn-stats"), [
-      ["supplied", `${usd(p.supplied)} USDCx`],
-      ["borrowed", `${usd(p.borrowed)} USDCx`],
-      ["free", `${usd(BigInt(p.supplied) - BigInt(p.borrowed))} USDCx`],
-    ]);
+    poolUtil = p.utilBps;
     await keeperTick();
-    const mine = wallet ? loadLog(wallet.address) : [];
-    $("#keeper-log").innerHTML =
-      mine
-        .slice(-8)
-        .reverse()
-        .map(
-          (l: any) =>
-            `<li><time>${new Date(l.at).toLocaleTimeString()}</time> ${l.text}${l.hash ? ` <a href="${cfg.explorer}/tx/${l.hash}" target="_blank">tx</a>` : ""}</li>`,
-        )
-        .join("") || `<li class="muted">no orders yet</li>`;
     const m = await me();
-    if (m && wallet) {
-      armedThreshold = m.policy ? Number(m.policy.max_util_bps) : undefined;
-      stats($("#me-stats"), [
-        ["wallet", `<a href="${cfg.explorer}/account/${wallet.address}" target="_blank">${wallet.address.slice(0, 6)}…${wallet.address.slice(-4)}</a> (${wallet.kind})`],
-        ["USDCx in wallet", usd(m.usdc)],
-        ["USDCx in pool", usd((m.collateral * bRate) / 1_000_000_000_000n)],
-        ["guard", m.policy ? `armed at ${m.policy.max_util_bps / 100}%${m.orderSent ? ", order with keeper" : ", order not signed"}` : "not armed"],
-      ]);
-    }
-    markSteps(m);
+    armedThreshold = m?.policy ? Number(m.policy.max_util_bps) : undefined;
+    const free = BigInt(p.supplied) - BigInt(p.borrowed);
+    const markers: Marker[] = [
+      { bps: p.maxUtilBps, name: "cap", cls: "cap" },
+      { bps: 10_000, name: "door shuts", cls: "shut" },
+    ];
+    if (armedThreshold !== undefined) markers.push({ bps: armedThreshold, name: "your line", cls: "you" });
+    const state =
+      armedThreshold === undefined
+        ? { text: "no guard armed", cls: "" }
+        : p.utilBps >= armedThreshold
+          ? { text: "past your line", cls: "hot" }
+          : { text: "below your line", cls: "safe" };
+    tnDial.update(p.utilBps, markers, `${usd(free)} of ${usd(p.supplied)} USDCx still free`, state);
+    renderFeed();
+    renderMoney(m);
+    renderSteps(m);
+    renderStress();
+    readFailures = 0;
   } catch (e) {
-    setStatus((e as Error).message, "error");
+    // Public testnet RPC drops the odd request; only speak up if it keeps failing.
+    if (++readFailures === 3) toast("error", "Testnet is not answering", `${explain((e as Error).message)}. Still retrying every 6 s.`);
   }
 }
 
-async function run(label: string, f: () => Promise<string | void>) {
-  setStatus(`${label}…`);
-  document.querySelectorAll<HTMLButtonElement>("button").forEach((b) => (b.dataset.busy = "1"));
-  try {
-    const hash = await f();
-    setStatus(hash ? `${label}: done. ` : `${label}: done.`, "ok");
-    if (hash) {
-      const a = document.createElement("a");
-      a.href = `${cfg.explorer}/tx/${hash}`;
-      a.target = "_blank";
-      a.textContent = "View transaction";
-      $("#status").append(a);
-    }
-  } catch (e) {
-    setStatus(`${label} failed: ${explain((e as Error).message)}`, "error");
-  } finally {
-    document.querySelectorAll<HTMLButtonElement>("button").forEach((b) => delete b.dataset.busy);
-    await refresh();
+let refreshing: Promise<void> | null = null;
+let again = false;
+function refresh(): Promise<void> {
+  if (refreshing) {
+    again = true;
+    return refreshing;
   }
+  refreshing = (async () => {
+    do {
+      again = false;
+      await refreshOnce();
+    } while (again);
+  })().finally(() => (refreshing = null));
+  return refreshing;
 }
 
 // ---------------------------------------------------------------- actions
 
-async function connect(kind: "burner" | "freighter") {
+async function run(label: string, f: () => Promise<string | void>, btn?: HTMLElement): Promise<boolean> {
+  if (busy) return false;
+  busy = true;
+  btn?.setAttribute("aria-busy", "true");
+  renderStress();
+  for (const s of STEPS) stepButton(s).disabled = true;
   try {
-    wallet = kind === "burner" ? burnerWallet(cfg.passphrase) : await freighterWallet(cfg.passphrase);
-    $("#wallet-info").textContent = `${kind}: ${wallet.address}`;
-    setStatus(kind === "burner" ? "Burner key kept in this browser's localStorage. Testnet only." : "Freighter connected.");
-    await refresh();
+    const hash = await f();
+    toast("ok", `${label}: done`, "", hash ? `${cfg.explorer}/tx/${hash}` : undefined);
+    return true;
   } catch (e) {
-    setStatus((e as Error).message, "error");
+    toast("error", `${label} failed`, explain((e as Error).message));
+    return false;
+  } finally {
+    busy = false;
+    btn?.removeAttribute("aria-busy");
+    await refresh();
   }
 }
 
-$("#use-burner").onclick = () => connect("burner");
-$("#use-freighter").onclick = () => connect("freighter");
-// The buttons start disabled in the HTML so a click before this script has
-// loaded the config is never silently lost.
-for (const id of ["#use-burner", "#use-freighter"]) $<HTMLButtonElement>(id).disabled = false;
-
-stepButton("fund").onclick = () =>
-  run("Setting up", async () => {
+const actions: Record<Step, () => Promise<string | void>> = {
+  async fund() {
     const w = wallet!;
     if (!(await chain.exists(w.address))) {
       await api("/api/faucet", { address: w.address }); // friendbot via the server
       for (let i = 0; i < 20 && !(await chain.exists(w.address)); i++) await new Promise((r) => setTimeout(r, 1000));
     }
-    if (!(await trusts(w.address))) return (await chain.trust(w)).hash;
-  });
-
-stepButton("faucet").onclick = () =>
-  run("Getting 100 USDCx", async () => (await api("/api/faucet", { address: wallet!.address })).hash);
-
-stepButton("deposit").onclick = () =>
-  run("Depositing", async () => {
+    if (!(await chain.hasTrustline(cfg.assets.usdc, w.address))) return (await chain.trust(w)).hash;
+  },
+  async faucet() {
+    return (await api("/api/faucet", { address: wallet!.address })).hash;
+  },
+  async deposit() {
     const w = wallet!;
     const amount = await chain.balance(cfg.assets.usdc, w.address);
     const r = await chain.invoke(w, pool.id, poolSpec, "submit", {
@@ -276,11 +555,10 @@ stepButton("deposit").onclick = () =>
       to: w.address,
       requests: [{ address: cfg.assets.usdc, amount, request_type: 2 }],
     });
+    localStorage.removeItem(scope("exit", w.address));
     return r.hash;
-  });
-
-stepButton("arm").onclick = () =>
-  run("Arming", async () => {
+  },
+  async arm() {
     const w = wallet!;
     const util = Math.round(Number($<HTMLInputElement>("#t-util").value) * 100);
     const q4w = Math.round(Number($<HTMLInputElement>("#t-q4w").value) * 100);
@@ -289,12 +567,10 @@ stepButton("arm").onclick = () =>
       pool: pool.id,
       policy: { asset: cfg.assets.usdc, max_util_bps: util, max_q4w_bps: q4w, exit_on_ice: $<HTMLInputElement>("#t-ice").checked },
     });
-    localStorage.removeItem(orderKey(w.address));
+    localStorage.removeItem(scope("order", w.address));
     return r.hash;
-  });
-
-stepButton("sign").onclick = () =>
-  run("Signing the exit order", async () => {
+  },
+  async sign() {
     const w = wallet!;
     const latest = (await chain.server.getLatestLedger()).sequence;
     const order = await signExitOrder({
@@ -308,15 +584,93 @@ stepButton("sign").onclick = () =>
       networkPassphrase: cfg.passphrase,
       signer: async (preimage) => ({ signature: await w.signAuth(preimage.toXDR("base64")), publicKey: w.address }),
     });
-    localStorage.setItem(orderKey(w.address), JSON.stringify(order));
-    note(w.address, "signed an exit order; this page hands it to the keeper every few seconds");
-  });
+    localStorage.setItem(scope("order", w.address), JSON.stringify(order));
+    note(w.address, "signed an exit order; this page hands it to the keeper every 6 s");
+  },
+};
 
-document.querySelectorAll<HTMLButtonElement>(".stress button").forEach((b) => {
-  b.onclick = () =>
-    run(`Moving borrower demand to ${Number(b.dataset.util) / 100}%`, async () => (await api("/api/stress", { utilBps: Number(b.dataset.util) })).hash);
-});
+function runStep(s: Step) {
+  return run(TITLES[s], async () => {
+    const hash = await actions[s]();
+    saveTx(wallet!.address, s, hash);
+    return hash;
+  }, stepButton(s));
+}
 
-await Promise.all([loadMainnet(), refresh()]);
+const stress = (bps: number) => async () => (await api("/api/stress", { utilBps: bps })).hash;
+const segButton = (bps: number) => $<HTMLButtonElement>(`.seg button[data-util="${bps}"]`);
+
+async function connect(kind: "burner" | "freighter") {
+  try {
+    wallet = kind === "burner" ? burnerWallet(cfg.passphrase) : await freighterWallet(cfg.passphrase);
+    $("#wallet-info").innerHTML =
+      `<b>${short(wallet.address)}</b> · ${kind === "burner" ? "burner key in this browser, testnet only" : "Varial / Freighter"} · ` +
+      `<a href="${cfg.explorer}/account/${wallet.address}" target="_blank" rel="noopener">account ↗</a>`;
+    $("#use-burner").classList.toggle("ghost", kind !== "burner");
+    $("#use-freighter").classList.toggle("ghost", kind !== "freighter");
+    await refresh();
+  } catch (e) {
+    toast("error", "Could not connect", (e as Error).message);
+  }
+}
+
+async function retry<T>(f: () => Promise<T>, tries = 4): Promise<T> {
+  for (let i = 1; ; i++) {
+    try {
+      return await f();
+    } catch (e) {
+      if (i >= tries) throw e;
+      await new Promise((r) => setTimeout(r, 1500 * i));
+    }
+  }
+}
+
+async function autopilot() {
+  if (busy || autopiloting) return;
+  const btn = $("#autopilot");
+  autopiloting = true;
+  btn.setAttribute("aria-busy", "true");
+  try {
+    if (!wallet) await connect("burner");
+    if (!wallet) return;
+    for (let i = 0; i < STEPS.length + 2; i++) {
+      const s = nextStep(await retry(me));
+      if (!s) break;
+      if (!(await runStep(s))) return toast("info", "Autopilot paused", "Press it again to continue from this step.");
+    }
+    const [p, m] = await Promise.all([retry(() => api("/api/pool")), retry(me)]);
+    const line = m?.policy ? Number(m.policy.max_util_bps) : 9000;
+    if (p.utilBps < line) {
+      const t = line < 9200 ? 9200 : 9400;
+      if (!(await run(`Starting a run: borrower demand to ${t / 100}%`, stress(t), segButton(t)))) return;
+    }
+    toast("info", "The run has started", "The keeper checks your order every 6 seconds. Watch your money move.");
+  } catch (e) {
+    toast("error", "Autopilot stopped", `${explain((e as Error).message)}. Press it again to continue.`);
+  } finally {
+    autopiloting = false;
+    btn.removeAttribute("aria-busy");
+    await refresh();
+  }
+}
+
+// ---------------------------------------------------------------- wiring
+
+$("#use-burner").onclick = () => connect("burner");
+$("#use-freighter").onclick = () => connect("freighter");
+$("#autopilot").onclick = () => autopilot();
+for (const s of STEPS) stepButton(s).onclick = () => runStep(s);
+for (const b of $$<HTMLButtonElement>(".seg button")) {
+  const bps = Number(b.dataset.util);
+  b.onclick = () => run(`Borrower demand to ${bps / 100}%`, stress(bps), b);
+}
+for (const [input, output] of [["#t-util", "#o-util"], ["#t-q4w", "#o-q4w"]]) {
+  $<HTMLInputElement>(input).oninput = (e) => ($(output).textContent = (e.target as HTMLInputElement).value);
+}
+// The buttons start disabled in the HTML so a click before this script has
+// loaded the config is never silently lost.
+for (const id of ["#use-burner", "#use-freighter", "#autopilot"]) $<HTMLButtonElement>(id).disabled = false;
+// Returning visitors with a burner key pick up where they left off.
+if (localStorage.getItem("earnguard.burner")) await connect("burner");
+else await refresh();
 setInterval(refresh, 6000);
-setInterval(loadMainnet, 60_000);
