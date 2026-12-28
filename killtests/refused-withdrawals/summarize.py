@@ -67,4 +67,10 @@ else:
           "Wallets pre-simulate, so this count is a floor (see README.md, Known bias)."]
 L += ["", "Regenerate: `killtests/refused-withdrawals/run.sh` (scan) then `python3 summarize.py`.", ""]
 open(os.path.join(HERE, "RESULT.md"), "w").write("\n".join(L))
+json.dump({w: dict(ledgers_scanned=stats[w]["meta"].get("scanned"), ledgers_missing=len(stats[w]["meta"].get("missing", [])),
+                   submits=stats[w]["submits"], withdraws=stats[w]["withdraws"], withdraw_failed=stats[w]["withdraw_failed"],
+                   refused_1207=len(stats[w]["refused"]), nested_1207=len(stats[w]["nested"]),
+                   first=stats[w]["meta"].get("first"), last=stats[w]["meta"].get("last")) for w in WINDOWS}
+          | {"verdict": "PASS" if passed else "FAIL"},
+          open(os.path.join(HERE, "results", "summary.json"), "w"), indent=1)
 print("\n".join(L[:16]))
