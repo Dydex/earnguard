@@ -88,7 +88,9 @@ export function playground(state: State) {
       { pool: stack.pool.id, asset: state.d.assets.usdc },
       keeper.publicKey(),
     );
-    return { supplied, borrowed, utilBps: r.util_bps, q4wBps: r.q4w_bps, status: r.status, maxUtilBps: 9500 };
+    // bRate (12 decimals) turns a position's b-tokens into USDCx.
+    const bRate = BigInt(reserve.data.b_rate);
+    return { supplied, borrowed, bRate, utilBps: r.util_bps, q4wBps: r.q4w_bps, status: r.status, maxUtilBps: 9500 };
   }
 
   async function stress(targetBps: number) {

@@ -116,6 +116,9 @@ async function trusts(address: string) {
 
 /** Blend positions map reserve index -> amount; the SDK decodes a Soroban
  * Map as [key, value] pairs. USDCx is reserve 0. */
+// Blend positions are in b-tokens; the pool's bRate (12 decimals) converts them.
+let bRate = 1_000_000_000_000n;
+
 function collateralOf(positions: any): bigint {
   const c = positions?.collateral;
   if (!c) return 0n;
@@ -176,6 +179,7 @@ function markSteps(m: Me | null) {
 async function refresh() {
   try {
     const p = await api("/api/pool");
+    bRate = BigInt(p.bRate ?? 1_000_000_000_000n);
     gauge($("#tn-gauge"), p.utilBps, p.maxUtilBps, armedThreshold);
     stats($("#tn-stats"), [
       ["supplied", `${usd(p.supplied)} USDCx`],
@@ -199,7 +203,7 @@ async function refresh() {
       stats($("#me-stats"), [
         ["wallet", `<a href="${cfg.explorer}/account/${wallet.address}" target="_blank">${wallet.address.slice(0, 6)}…${wallet.address.slice(-4)}</a> (${wallet.kind})`],
         ["USDCx in wallet", usd(m.usdc)],
-        ["USDCx in pool", usd(m.collateral)],
+        ["USDCx in pool", usd((m.collateral * bRate) / 1_000_000_000_000n)],
         ["guard", m.policy ? `armed at ${m.policy.max_util_bps / 100}%${m.orderSent ? ", order with keeper" : ", order not signed"}` : "not armed"],
       ]);
     }
@@ -245,6 +249,9 @@ async function connect(kind: "burner" | "freighter") {
 
 $("#use-burner").onclick = () => connect("burner");
 $("#use-freighter").onclick = () => connect("freighter");
+// The buttons start disabled in the HTML so a click before this script has
+// loaded the config is never silently lost.
+for (const id of ["#use-burner", "#use-freighter"]) $<HTMLButtonElement>(id).disabled = false;
 
 stepButton("fund").onclick = () =>
   run("Setting up", async () => {
