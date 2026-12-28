@@ -1,10 +1,10 @@
 name: canary
-# Every 30 minutes: one guarded exit on the live playground, through its public
+# Scheduled every 30 minutes (GitHub decides when it really runs): one guarded exit on the live playground, through its public
 # API only (scripts/canary.ts). Fresh friendbot account, no secrets. The run's
 # summary links the exit transaction; the badge is this workflow's status.
 on:
   schedule:
-    - cron: "7,37 * * * *"
+    - cron: "13,43 * * * *"
   workflow_dispatch:
 concurrency:
   group: canary
