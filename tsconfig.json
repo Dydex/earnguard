@@ -22,6 +22,7 @@
     "scripts/**/*.ts",
     "keeper/**/*.ts",
     "app/**/*.ts",
-    "analysis/**/*.ts"
+    "analysis/**/*.ts",
+    "sdk/**/*.ts"
   ]
 }
