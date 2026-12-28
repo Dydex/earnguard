@@ -1,9 +1,10 @@
 // Canary: one guarded exit on the live playground, through its public API
 // only, the way a visitor's browser does it, using the integration SDK
 // (sdk/index.ts). No keys are needed: a fresh friendbot account deposits
-// faucet USDCx, arms the guard, signs a two-rung ladder of exit orders,
-// starts a run, and waits for the site's keeper to fire both rungs. The pool
-// is set back to calm afterwards.
+// faucet USDCx, arms the guard, signs a two-rung ladder of exit orders and
+// hands them over once, like a visitor who then closes the tab. It starts a
+// run and only watches the chain until the hosted keeper has fired both
+// rungs. The pool is set back to calm afterwards.
 //
 //   node scripts/canary.ts [https://earnguard.vercel.app]
 //
@@ -14,7 +15,7 @@ import { appendFileSync } from "node:fs";
 import { Asset, Keypair, Operation } from "@stellar/stellar-sdk";
 import { WASM } from "./lib/stack.ts";
 import { balance, bind, invoke, send, server } from "./lib/net.ts";
-import { armOperation, ladderAmounts, sendToKeeper, signExitOrders } from "../sdk/index.ts";
+import { armOperation, findExits, handToKeeper, ladderAmounts, signExitOrders } from "../sdk/index.ts";
 
 const BASE = (process.argv[2] ?? "https://earnguard.vercel.app").replace(/\/$/, "");
 const t0 = Date.now();
@@ -85,26 +86,28 @@ try {
   });
   log(`deposited 100 USDCx, armed at 90%, signed a ladder of ${orders.length} exit orders`);
 
-  const keeper = BASE + "/api/keeper";
-  const calm = await sendToKeeper(keeper, orders[0]);
-  if (calm.status !== "calm") throw new Error(`keeper should hold the order in a calm pool, said: ${calm.text}`);
+  const { holding } = await handToKeeper(BASE + "/api/orders", orders);
+  if (holding !== orders.length) throw new Error(`keeper holds ${holding} of ${orders.length} orders`);
+  log("orders handed over; from here on only the hosted keeper has them");
+  // Long enough for at least one check of a calm pool.
+  await new Promise((r) => setTimeout(r, 15_000));
+  if ((await findExits(server, guard.id, u, pool.id, latest)).length) throw new Error("the keeper exited while the pool was calm");
 
+  const before = await balance(cfg.assets.usdc, u, u);
   stressed = true;
   await api("/api/stress", { utilBps: 9_200 });
   log("borrower demand to 92%");
-  const before = await balance(cfg.assets.usdc, u, u);
-  const txs: string[] = [];
-  for (let i = 0; i < 40 && txs.length < orders.length; i++) {
-    const r = await sendToKeeper(keeper, orders[txs.length]);
-    if (r.status === "exited") {
-      txs.push(r.hash!);
-      log(`rung ${txs.length} of ${orders.length}: ${r.text} (tx ${r.hash})`);
-      continue;
-    }
-    if (r.done) throw new Error(`keeper gave up on rung ${txs.length + 1}: ${r.text}`);
-    await new Promise((res) => setTimeout(res, 6_000));
+  const run0 = Date.now();
+  let exits: Awaited<ReturnType<typeof findExits>> = [];
+  while (exits.length < orders.length && Date.now() - run0 < 180_000) {
+    await new Promise((res) => setTimeout(res, 4_000));
+    const seen = await findExits(server, guard.id, u, pool.id, latest).catch(() => exits);
+    for (const x of seen.slice(exits.length)) log(`exit at ${x.utilBps / 100}%: ${fmt(x.amountOut)} USDCx (tx ${x.hash})`);
+    if (seen.length > exits.length) exits = seen;
   }
-  if (txs.length < orders.length) throw new Error(`${txs.length} of ${orders.length} rungs fired within 4 minutes`);
+  const txs = exits.map((x) => x.hash);
+  if (txs.length < orders.length) throw new Error(`${txs.length} of ${orders.length} rungs fired within 3 minutes`);
+  result.exit_seconds = Math.round((Date.now() - run0) / 1000);
   const after = await balance(cfg.assets.usdc, u, u);
   // The deposit back, less at most 0.0001 of rounding.
   Object.assign(result, { ok: after - before >= 100n * 10_000_000n - 1_000n, out: fmt(after - before), tx: txs.at(-1), txs });

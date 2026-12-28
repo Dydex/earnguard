@@ -5,13 +5,16 @@
 //   2. ladderAmounts(...)     optional: split the exit into rungs
 //   3. signExitOrders(...)    one Soroban authorization entry per rung,
 //                             signed with the wallet's signAuthEntry
-//   4. sendToKeeper(...)      hand them to any keeper (or run keeper/keeper.ts)
+//   4. handToKeeper(...)      a keeper holds them from here on; the user can
+//                             close the page (or run keeper/keeper.ts yourself)
+//
+// findExits(...) then reads from the chain whether they fired.
 //
 // Works in the browser and in Node. It needs the guard's and the pool's
 // contract specs, read from their wasm (bindContract). Nothing here holds
 // keys or funds: the user's wallet signs, and every order can only pay the user.
 
-import { Operation, contract, type xdr } from "@stellar/stellar-sdk";
+import { Address, Operation, contract, nativeToScVal, rpc, scValToNative, type xdr } from "@stellar/stellar-sdk";
 import { WITHDRAW_ALL, exitRequests, signExitOrder, type ExitOrder } from "../keeper/order.ts";
 
 export { WITHDRAW_ALL, exitRequests, signExitOrder, type ExitOrder };
@@ -115,7 +118,45 @@ export interface KeeperAnswer {
   done: boolean;
 }
 
-/** Post one order to a keeper that speaks the playground's /api/keeper protocol. */
+/** Hand signed orders (one, or a ladder in firing order) to a keeper that
+ * holds them and watches the pool: POST /api/orders on the playground. */
+export async function handToKeeper(ordersUrl: string, orders: ExitOrder[]): Promise<{ holding: number }> {
+  const r = await fetch(ordersUrl, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ orders }) });
+  const j = await r.json();
+  if (!r.ok) throw new Error(`keeper: ${r.status} ${j.error ?? ""}`);
+  return j;
+}
+
+export interface Exit {
+  hash: string;
+  ledger: number;
+  at: string;
+  amountOut: bigint;
+  utilBps: number;
+}
+
+/** The guard's `Exited` events for one depositor and pool since `fromLedger`,
+ * oldest first, read from the RPC (which keeps recent ledgers only). */
+export async function findExits(server: rpc.Server, guard: string, user: string, pool: string, fromLedger: number): Promise<Exit[]> {
+  const topics = [nativeToScVal("exited", { type: "symbol" }), Address.fromString(user).toScVal(), Address.fromString(pool).toScVal()];
+  const filters: rpc.Api.EventFilter[] = [{ type: "contract", contractIds: [guard], topics: [topics.map((v) => v.toXDR("base64"))] }];
+  const { oldestLedger, latestLedger } = await server.getHealth();
+  const startLedger = Math.min(latestLedger, Math.max(fromLedger, oldestLedger + 10));
+  const out: Exit[] = [];
+  // One request scans a limited range of ledgers, so follow the cursor.
+  let page = await server.getEvents({ startLedger, filters, limit: 100 });
+  for (let i = 0; ; i++) {
+    for (const e of page.events) {
+      const d = scValToNative(e.value);
+      out.push({ hash: e.txHash, ledger: e.ledger, at: e.ledgerClosedAt, amountOut: BigInt(d.amount_out), utilBps: Number(d.util_bps) });
+    }
+    // A cursor starts with the ledger it reached, times 2^32.
+    if (i >= 30 || !page.cursor || Number(BigInt(page.cursor.split("-")[0]) >> 32n) >= page.latestLedger) return out;
+    page = await server.getEvents({ cursor: page.cursor, filters, limit: 100 });
+  }
+}
+
+/** Ask a keeper to try one order once, without holding it. It speaks the playground's /api/keeper protocol. */
 export async function sendToKeeper(keeperUrl: string, order: ExitOrder): Promise<KeeperAnswer> {
   const r = await fetch(keeperUrl, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ order }) });
   const j = await r.json();

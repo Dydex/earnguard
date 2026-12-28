@@ -7,7 +7,7 @@ is affiliated with Varial, Freighter, Blend or the Stellar Development
 Foundation.
 
 ```ts
-import { armOperation, bindContract, ladderAmounts, sendToKeeper, signExitOrders } from "./sdk/index.ts";
+import { armOperation, bindContract, findExits, handToKeeper, ladderAmounts, signExitOrders } from "./sdk/index.ts";
 
 const guard = bindContract(GUARD_ID, guardWasm); // artifacts/earn_guard.wasm
 const pool = bindContract(POOL_ID, poolWasm);    // the Blend pool's wasm
@@ -26,8 +26,11 @@ const orders = await signExitOrders({
   signer: async (preimage) => ({ signature: await wallet.signAuthEntry(preimage.toXDR("base64")), publicKey: user }),
 });
 
-// 4. Any keeper can hold them. This one speaks the playground's protocol.
-for (const order of orders) console.log(await sendToKeeper("https://earnguard.vercel.app/api/keeper", order));
+// 4. A keeper holds them from here on; the user can close the app.
+await handToKeeper("https://earnguard.vercel.app/api/orders", orders);
+
+// Later: did it fire? Read from the guard's events, not from the keeper.
+const exits = await findExits(rpcServer, GUARD_ID, user, POOL_ID, latestLedger);
 ```
 
 What the user's signature allows, and nothing more: `guard.exit(user, pool,
@@ -36,4 +39,4 @@ re-reads the pool in the same transaction and refuses unless the user's own
 thresholds are crossed. The money can only go to the user.
 
 `scripts/canary.ts` uses this SDK end to end against the live playground
-(a two-rung ladder), and the `canary` workflow runs it every 30 minutes.
+(a two-rung ladder); the `canary` workflow is scheduled twice an hour.
