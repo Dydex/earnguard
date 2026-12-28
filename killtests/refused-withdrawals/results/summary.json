@@ -1,0 +1,25 @@
+{
+ "stress": {
+  "ledgers_scanned": 1530,
+  "ledgers_missing": 0,
+  "submits": 439,
+  "withdraws": 223,
+  "withdraw_failed": 5,
+  "refused_1207": 0,
+  "nested_1207": 0,
+  "first": 61340371,
+  "last": 61341900
+ },
+ "control": {
+  "ledgers_scanned": 1530,
+  "ledgers_missing": 0,
+  "submits": 118,
+  "withdraws": 58,
+  "withdraw_failed": 0,
+  "refused_1207": 0,
+  "nested_1207": 0,
+  "first": 61236297,
+  "last": 61237826
+ },
+ "verdict": "FAIL"
+}
