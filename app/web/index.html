@@ -62,22 +62,38 @@
         </ul>
       </div>
 
-      <aside class="panel live" id="mainnet" aria-labelledby="mn-title">
-        <div class="panel-head">
-          <span class="live-dot" aria-hidden="true"></span>
-          <h2 id="mn-title">Mainnet right now</h2>
-          <span class="muted small">Blend Fixed v2.1 · USDC · the pool behind Varial Earn</span>
+      <aside class="panel live" id="mainnet" aria-label="Real mainnet pools">
+        <div class="tabs" role="tablist" aria-label="Which pool to show">
+          <button role="tab" id="tab-replay" aria-controls="pane-replay" aria-selected="true">Replay 22 February</button>
+          <button role="tab" id="tab-now" aria-controls="pane-now" aria-selected="false" tabindex="-1">Mainnet right now</button>
         </div>
-        <div class="dial" id="mn-dial"></div>
-        <div class="door">
-          <div class="door-bar" id="mn-door"><span class="lent"></span><span class="free"></span></div>
-          <div class="door-legend">
-            <span><i class="sw lent"></i>lent out <b id="mn-borrowed">…</b></span>
-            <span><i class="sw free"></i>free to withdraw <b id="mn-free">…</b></span>
+        <div role="tabpanel" id="pane-replay" aria-labelledby="tab-replay">
+          <h2 class="rp-title">One night, a pool ran out of cash. When would you have left?</h2>
+          <div class="rp-chart" id="rp-chart"></div>
+          <label class="rp-slide" for="rp-line"><span>Get me out when <b id="rp-line-text">90%</b> is lent out</span>
+            <input type="range" id="rp-line" min="81" max="99" step="1" value="90" />
+          </label>
+          <div class="outcome rp-out" id="rp-out" aria-live="polite"></div>
+          <p class="note" id="rp-note"></p>
+          <p class="meta" id="rp-meta"></p>
+        </div>
+        <div role="tabpanel" id="pane-now" aria-labelledby="tab-now" hidden>
+          <div class="panel-head">
+            <span class="live-dot" aria-hidden="true"></span>
+            <h2 id="mn-title">The pool behind Varial Earn</h2>
+            <span class="muted small">Blend Fixed v2.1 · USDC · read live</span>
           </div>
+          <div class="dial" id="mn-dial"></div>
+          <div class="door">
+            <div class="door-bar" id="mn-door"><span class="lent"></span><span class="free"></span></div>
+            <div class="door-legend">
+              <span><i class="sw lent"></i>lent out <b id="mn-borrowed">…</b></span>
+              <span><i class="sw free"></i>free to withdraw <b id="mn-free">…</b></span>
+            </div>
+          </div>
+          <p class="note" id="mn-note">Reading the pool from mainnet…</p>
+          <p class="meta" id="mn-meta"></p>
         </div>
-        <p class="note" id="mn-note">Reading the pool from mainnet…</p>
-        <p class="meta" id="mn-meta"></p>
       </aside>
     </header>
 

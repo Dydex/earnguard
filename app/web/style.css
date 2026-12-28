@@ -133,6 +133,26 @@ h1 { font-size: clamp(38px, 5.4vw, 62px); line-height: 1.03; letter-spacing: -0.
 .btn.primary[aria-busy="true"]::after { border-color: var(--safe-ink); border-right-color: transparent; }
 @keyframes spin { to { transform: rotate(360deg); } }
 
+/* ------------------------------------------------------------- replay */
+
+.tabs { display: flex; gap: 4px; padding: 4px; margin: -2px 0 16px; border-radius: 11px; background: rgba(255, 255, 255, 0.05); }
+.tabs button { flex: 1; padding: 8px 10px; border: 0; border-radius: 8px; background: none; color: var(--muted); font: inherit; font-size: 13px; font-weight: 600; cursor: pointer; }
+.tabs button:hover { color: var(--ink); }
+.tabs button[aria-selected="true"] { background: rgba(255, 255, 255, 0.1); color: var(--ink); }
+.rp-title { font-size: 19px; line-height: 1.25; margin-bottom: 12px; }
+.rp-chart svg { display: block; width: 100%; overflow: visible; }
+.rp-chart text { font: 600 11.5px var(--sans); fill: var(--muted); }
+.rp-chart .area { fill: rgba(46, 230, 166, 0.1); }
+.rp-chart .line { fill: none; stroke: rgba(233, 237, 242, 0.55); stroke-width: 1.5; }
+.rp-chart .you line { stroke: var(--safe); stroke-width: 2; }
+.rp-chart .you circle, .rp-chart .you text { fill: var(--safe); }
+.rp-chart .low line { stroke: var(--hot); stroke-width: 1.5; stroke-dasharray: 3 4; }
+.rp-chart .low circle, .rp-chart .low text { fill: var(--hot); }
+.rp-slide { display: grid; gap: 8px; margin: 14px 0; font-size: 15px; cursor: pointer; }
+.rp-slide b { color: var(--safe); font-size: 17px; }
+.rp-slide input { width: 100%; height: 24px; margin: 0; accent-color: var(--safe); cursor: grab; }
+.rp-out { margin: 0 0 12px; max-width: none; }
+
 /* ------------------------------------------------------------- dial */
 
 .dial { margin: 4px auto 0; max-width: 440px; }

@@ -3,6 +3,8 @@ import { WITHDRAW_ALL, signExitOrder } from "../../keeper/order.ts";
 import { findExits, handToKeeper } from "../../sdk/index.ts";
 import { cases, runCase, type Targets } from "../attacks.ts";
 import attackTargets from "../../deployments/attack-targets.json" with { type: "json" };
+import curveJson from "../../analysis/exposure/yieldblox/curve.json" with { type: "json" };
+import { clock, firesAt, lowest, minutesToShut, parse, recovered } from "../replay.ts";
 import factsJson from "../../facts.json" with { type: "json" };
 
 // ---------------------------------------------------------------- helpers
@@ -139,6 +141,69 @@ class Dial {
   }
 }
 
+// ---------------------------------------------------------------- replay of 22 February
+//
+// Free cash in YieldBlox's USDC reserve, change by change, against the
+// visitor's line. The numbers come from curve.json (analysis/exposure/curve.py).
+
+const curve = parse(curveJson);
+const dollars = (n: number) => `$${Math.round(n).toLocaleString("en-US")}`;
+
+function renderReplay(lineBps: number) {
+  const W = 440;
+  const H = 150;
+  const top = curve[0].free * 1.12;
+  const x = (t: number) => (Math.max(0, t) / curveJson.seconds) * W;
+  const y = (free: number) => H - (Math.min(free, top) / top) * H;
+  let path = `M0 ${y(curve[0].free).toFixed(1)}`;
+  for (const p of curve.slice(1)) path += `H${x(p.t).toFixed(1)}V${y(p.free).toFixed(1)}`;
+  path += `H${W}`;
+  const out = firesAt(curve, lineBps)!;
+  const low = lowest(curve);
+  const back = recovered(curve)!;
+  const at = (t: number) => clock(curveJson, t);
+  const hours = [0, 1, 2, 3].map((h) => h * 3600 - 600).filter((t) => t > 0);
+  $("#rp-chart").innerHTML = `<svg viewBox="0 -14 ${W} ${H + 34}" role="img" aria-label="Free cash in the pool: ${dollars(curve[0].free)} before, ${dollars(out.free)} at your line at ${at(out.t)}, ${dollars(low.free)} at ${at(low.t)}">
+    <path class="area" d="${path}V${H}H0Z"/><path class="line" d="${path}"/>
+    ${hours.map((t) => `<text class="ax" x="${x(t)}" y="${H + 16}" text-anchor="${x(t) > W - 20 ? "end" : "middle"}">${at(t)}</text>`).join("")}
+    <text class="ax" x="${W * 0.2}" y="${H - 10}">free to withdraw</text>
+    <g class="low"><line x1="${x(low.t)}" x2="${x(low.t)}" y1="18" y2="${H}"/><circle cx="${x(low.t)}" cy="${y(low.free)}" r="4"/><text x="${x(low.t) + 6}" y="28">${at(low.t)} · ${dollars(low.free)} left</text></g>
+    <g class="you"><line x1="${x(out.t)}" x2="${x(out.t)}" y1="0" y2="${H}"/><circle cx="${x(out.t)}" cy="${y(out.free)}" r="5"/><text x="${x(out.t) + (out.t > 4000 ? -7 : 7)}" y="4" text-anchor="${out.t > 4000 ? "end" : "start"}">your exit · ${at(out.t)}</text></g>
+  </svg>`;
+  const minutes = minutesToShut(curve, out);
+  const late = minutes === 0;
+  $("#rp-line-text").textContent = `${lineBps / 100}%`;
+  $("#rp-out").innerHTML =
+    `<div class="${late ? "without" : "with"}"><span class="k">Your guard fires at ${at(out.t)}</span><b>${dollars(out.free)} free</b></div>` +
+    `<div class="without"><span class="k">Asking by hand at ${at(low.t)}</span><b>${dollars(low.free)} free</b></div>`;
+  $("#rp-note").innerHTML = late
+    ? `Too late: the pool passed 99% in that same step. Move your line down.`
+    : `<b>${minutes} minutes</b> before the pool passed 99%. The deposits were ${dollars(out.supplied)}, so this gets the first people out, not everyone.`;
+  $("#rp-meta").innerHTML =
+    `YieldBlox USDC, <a href="https://stellar.expert/explorer/public/ledger/${out.ledger}" target="_blank" rel="noopener">mainnet ledger ${out.ledger}</a>. ` +
+    `A replay: Earn Guard did not exist yet. Cash was back at ${at(back.t)} UTC. ` +
+    `<a href="${REPO}/analysis/exposure/yieldblox/RESULT.md" target="_blank" rel="noopener">data ↗</a>`;
+}
+const lineInput = $<HTMLInputElement>("#rp-line");
+lineInput.addEventListener("input", () => renderReplay(Number(lineInput.value) * 100));
+renderReplay(Number(lineInput.value) * 100);
+
+const tabs = ["replay", "now"].map((n) => ({ tab: $<HTMLButtonElement>(`#tab-${n}`), pane: $<HTMLElement>(`#pane-${n}`) }));
+const selectTab = (i: number) =>
+  tabs.forEach(({ tab, pane }, j) => {
+    tab.setAttribute("aria-selected", String(i === j));
+    tab.tabIndex = i === j ? 0 : -1;
+    pane.hidden = i !== j;
+  });
+tabs.forEach(({ tab }, i) => {
+  tab.addEventListener("click", () => selectTab(i));
+  tab.addEventListener("keydown", (e) => {
+    if (e.key !== "ArrowRight" && e.key !== "ArrowLeft") return;
+    selectTab(1 - i);
+    tabs[1 - i].tab.focus();
+  });
+});
+
 // ---------------------------------------------------------------- mainnet
 
 const mnDial = new Dial($("#mn-dial"));
@@ -235,7 +300,7 @@ function renderProof() {
       v: `${matches} / 3 match`,
       cls: matches === 3 ? "safe" : "hot",
       p: "The Blend pool, backstop and factory wasm in the repo hash-match the contracts running on mainnet.",
-      a: `<a href="${REPO}/README.md#built-during-the-hackathon" target="_blank" rel="noopener">hash table ↗</a>`,
+      a: `<a href="${REPO}/docs/evidence.md#same-bytes-as-mainnet" target="_blank" rel="noopener">hash table ↗</a>`,
     },
     {
       k: "Tests",
@@ -262,6 +327,7 @@ function renderOutcome() {
     `<p>Two depositors, 50 USDCx each, same pool, same moment. Recorded on testnet, on Blend's mainnet contract code.</p>`;
 }
 
+$("#hero-chips").insertAdjacentHTML("beforeend", `<li>About ${Number(fact("fees.live_arm_median_xlm")).toFixed(2)} XLM to arm on testnet</li>`);
 renderOutcome();
 renderProof();
 void loadMainnet();
