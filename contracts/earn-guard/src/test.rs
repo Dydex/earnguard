@@ -560,8 +560,15 @@ fn ladder_of_orders_fires_in_turn_and_disarms_when_empty() {
 
     assert_eq!(s.alice_exit(WITHDRAW_ALL), Ok(500 * USDC));
     assert_eq!(s.alice_collateral(), 0);
-    assert_eq!(s.guard.policy(&s.alice, &s.pool.address), None, "disarmed when empty");
-    assert_eq!(s.alice_exit(250 * USDC), Err(guard_err(GuardError::NotArmed)));
+    assert_eq!(
+        s.guard.policy(&s.alice, &s.pool.address),
+        None,
+        "disarmed when empty"
+    );
+    assert_eq!(
+        s.alice_exit(250 * USDC),
+        Err(guard_err(GuardError::NotArmed))
+    );
 }
 
 #[test]
@@ -621,12 +628,27 @@ fn both_buckets_in_one_exit() {
 fn trip_rule_at_every_edge() {
     let e = Env::default();
     let asset = Address::generate(&e);
-    let around = |x: u32| [0, x.saturating_sub(1), x, x.saturating_add(1), BPS, BPS + 1, u32::MAX];
+    let around = |x: u32| {
+        [
+            0,
+            x.saturating_sub(1),
+            x,
+            x.saturating_add(1),
+            BPS,
+            BPS + 1,
+            u32::MAX,
+        ]
+    };
     let mut cases = 0u32;
     for max_util in [1, 5_000, 8_999, 9_000, 9_001, BPS - 1] {
         for max_q4w in [1, 3_000, BPS] {
             for exit_on_ice in [false, true] {
-                let policy = Policy { asset: asset.clone(), max_util_bps: max_util, max_q4w_bps: max_q4w, exit_on_ice };
+                let policy = Policy {
+                    asset: asset.clone(),
+                    max_util_bps: max_util,
+                    max_q4w_bps: max_q4w,
+                    exit_on_ice,
+                };
                 for util_bps in around(max_util) {
                     for q4w_bps in around(max_q4w) {
                         for status in 0..=7u32 {
@@ -639,7 +661,14 @@ fn trip_rule_at_every_edge() {
                             } else {
                                 Reason::Calm
                             };
-                            let got = crate::trip_reason(&policy, &crate::Reading { util_bps, q4w_bps, status });
+                            let got = crate::trip_reason(
+                                &policy,
+                                &crate::Reading {
+                                    util_bps,
+                                    q4w_bps,
+                                    status,
+                                },
+                            );
                             assert_eq!(got, want, "util {util_bps}/{max_util} q4w {q4w_bps}/{max_q4w} status {status} ice {exit_on_ice}");
                             cases += 1;
                         }

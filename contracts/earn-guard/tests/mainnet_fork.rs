@@ -21,12 +21,17 @@
 use std::{collections::BTreeMap, rc::Rc};
 
 use blend_contract_sdk::pool;
-use earn_guard::{EarnGuard, EarnGuardClient, Policy, Reason, REQUEST_WITHDRAW, REQUEST_WITHDRAW_COLLATERAL, WITHDRAW_ALL};
+use earn_guard::{
+    EarnGuard, EarnGuardClient, Policy, Reason, REQUEST_WITHDRAW, REQUEST_WITHDRAW_COLLATERAL,
+    WITHDRAW_ALL,
+};
 use soroban_sdk::{
-    testutils::{EnvTestConfig, HostError, Ledger as _, LedgerInfo, SnapshotSource, SnapshotSourceInput},
-    token,
+    testutils::{
+        EnvTestConfig, HostError, Ledger as _, LedgerInfo, SnapshotSource, SnapshotSourceInput,
+    },
+    token, vec,
     xdr::{LedgerEntry, LedgerEntryData, LedgerEntryExt, LedgerKey, Limits, ReadXdr},
-    vec, Address, Env, Error,
+    Address, Env, Error,
 };
 
 const USD: i128 = 10_000_000;
@@ -36,7 +41,10 @@ const FIXTURE: &str = include_str!("fixtures/mainnet-fixed.txt");
 struct Entries(BTreeMap<LedgerKey, (Rc<LedgerEntry>, Option<u32>)>);
 
 impl SnapshotSource for Entries {
-    fn get(&self, key: &Rc<LedgerKey>) -> Result<Option<(Rc<LedgerEntry>, Option<u32>)>, HostError> {
+    fn get(
+        &self,
+        key: &Rc<LedgerKey>,
+    ) -> Result<Option<(Rc<LedgerEntry>, Option<u32>)>, HostError> {
         Ok(self.0.get(key.as_ref()).cloned())
     }
 }
@@ -64,10 +72,14 @@ struct Fixture {
 // The header is one line of flat JSON written by scripts/fork-snapshot.ts;
 // these read the few fields the test needs from it.
 fn field<'a>(json: &'a str, name: &str) -> &'a str {
-    let at = json.find(&format!("\"{name}\":")).unwrap_or_else(|| panic!("fixture header has no {name}")) + name.len() + 3;
+    let at = json
+        .find(&format!("\"{name}\":"))
+        .unwrap_or_else(|| panic!("fixture header has no {name}"))
+        + name.len()
+        + 3;
     let rest = &json[at..];
     let rest = rest.strip_prefix('"').unwrap_or(rest);
-    &rest[..rest.find(|c| c == '"' || c == ',' || c == '}').unwrap()]
+    &rest[..rest.find(['"', ',', '}']).unwrap()]
 }
 
 fn holder(json: &str, name: &str) -> Holder {
@@ -94,7 +106,10 @@ fn load() -> Fixture {
             ext: LedgerEntryExt::V0,
         };
         let live_until: u32 = p[3].parse().unwrap();
-        entries.insert(key, (Rc::new(entry), (live_until > 0).then_some(live_until)));
+        entries.insert(
+            key,
+            (Rc::new(entry), (live_until > 0).then_some(live_until)),
+        );
     }
     let hex = field(head, "network_id");
     let mut network_id = [0u8; 32];
@@ -124,8 +139,19 @@ fn load() -> Fixture {
 }
 
 fn withdraw(e: &Env, asset: &Address, h: &Holder, amount: i128) -> soroban_sdk::Vec<pool::Request> {
-    let request_type = if h.collateral { REQUEST_WITHDRAW_COLLATERAL } else { REQUEST_WITHDRAW };
-    vec![e, pool::Request { address: asset.clone(), amount, request_type }]
+    let request_type = if h.collateral {
+        REQUEST_WITHDRAW_COLLATERAL
+    } else {
+        REQUEST_WITHDRAW
+    };
+    vec![
+        e,
+        pool::Request {
+            address: asset.clone(),
+            amount,
+            request_type,
+        },
+    ]
 }
 
 fn dollars(v: i128) -> String {
@@ -154,25 +180,44 @@ fn mainnet_fork_guard_exits_before_blend_refuses() {
         ledger_info: Some(info),
         snapshot: None,
     });
-    e.set_config(EnvTestConfig { capture_snapshot_at_drop: false });
+    e.set_config(EnvTestConfig {
+        capture_snapshot_at_drop: false,
+    });
     e.mock_all_auths();
     e.cost_estimate().budget().reset_unlimited();
 
     let addr = |s: &str| Address::from_str(&e, s);
     let (pool_id, usdc_id) = (addr(&f.pool), addr(&f.usdc));
-    let (big, guarded, twin) = (addr(&f.large.address), addr(&f.guarded.address), addr(&f.twin.address));
+    let (big, guarded, twin) = (
+        addr(&f.large.address),
+        addr(&f.guarded.address),
+        addr(&f.twin.address),
+    );
     let pool = pool::Client::new(&e, &pool_id);
     let usdc = token::Client::new(&e, &usdc_id);
-    let guard = EarnGuardClient::new(&e, &e.register(EarnGuard, (addr(&f.backstop), addr(&f.pool_factory))));
+    let guard = EarnGuardClient::new(
+        &e,
+        &e.register(EarnGuard, (addr(&f.backstop), addr(&f.pool_factory))),
+    );
 
     let start = guard.read(&pool_id, &usdc_id);
     guard.arm(
         &guarded,
         &pool_id,
-        &Policy { asset: usdc_id.clone(), max_util_bps: 9_000, max_q4w_bps: 3_000, exit_on_ice: true },
+        &Policy {
+            asset: usdc_id.clone(),
+            max_util_bps: 9_000,
+            max_q4w_bps: 3_000,
+            exit_on_ice: true,
+        },
     );
     assert_eq!(guard.check(&guarded, &pool_id), Reason::Calm);
-    assert!(guard.try_exit(&guarded, &pool_id, &WITHDRAW_ALL, &0).is_err(), "a calm pool must not let the order fire");
+    assert!(
+        guard
+            .try_exit(&guarded, &pool_id, &WITHDRAW_ALL, &0)
+            .is_err(),
+        "a calm pool must not let the order fire"
+    );
 
     let guarded_before = usdc.balance(&guarded);
     let twin_before = usdc.balance(&twin);
@@ -186,7 +231,11 @@ fn mainnet_fork_guard_exits_before_blend_refuses() {
             Ok(_) => withdrawn += chunk,
             Err(err) => {
                 let err = err.expect("Blend returned a contract error");
-                assert_eq!(err, Error::from_contract_error(BLEND_INVALID_UTIL_RATE), "the only refusal is 1207");
+                assert_eq!(
+                    err,
+                    Error::from_contract_error(BLEND_INVALID_UTIL_RATE),
+                    "the only refusal is 1207"
+                );
                 if first_refusal.is_none() {
                     first_refusal = Some((withdrawn, guard.read(&pool_id, &usdc_id).util_bps));
                 }
@@ -197,25 +246,47 @@ fn mainnet_fork_guard_exits_before_blend_refuses() {
         let util = guard.read(&pool_id, &usdc_id).util_bps;
         steps.push((withdrawn, util));
         if exit.is_none() && guard.check(&guarded, &pool_id) != Reason::Calm {
-            let (c, s) = if f.guarded.collateral { (WITHDRAW_ALL, 0) } else { (0, WITHDRAW_ALL) };
+            let (c, s) = if f.guarded.collateral {
+                (WITHDRAW_ALL, 0)
+            } else {
+                (0, WITHDRAW_ALL)
+            };
             let out = guard.exit(&guarded, &pool_id, &c, &s);
             exit = Some((util, out, withdrawn));
         }
     }
 
     let (exit_util, out, withdrawn_at_exit) = exit.expect("the order fired");
-    let (withdrawn_at_refusal, util_at_refusal) = first_refusal.expect("Blend refused a withdrawal");
+    let (withdrawn_at_refusal, util_at_refusal) =
+        first_refusal.expect("Blend refused a withdrawal");
     let end = guard.read(&pool_id, &usdc_id);
 
     // The guarded depositor is out with everything, at 90% to 91%.
     assert!((9_000..9_100).contains(&exit_util));
     assert_eq!(usdc.balance(&guarded) - guarded_before, out);
-    assert!((out - f.guarded.usdc).abs() < USD, "out {} vs position {}", dollars(out), dollars(f.guarded.usdc));
-    assert_eq!(guard.policy(&guarded, &pool_id), None, "policy is gone once the position is empty");
+    assert!(
+        (out - f.guarded.usdc).abs() < USD,
+        "out {} vs position {}",
+        dollars(out),
+        dollars(f.guarded.usdc)
+    );
+    assert_eq!(
+        guard.policy(&guarded, &pool_id),
+        None,
+        "policy is gone once the position is empty"
+    );
 
     // Their twin, same size and no order, is refused by Blend.
-    let res = pool.try_submit(&twin, &twin, &twin, &withdraw(&e, &usdc_id, &f.twin, WITHDRAW_ALL));
-    assert_eq!(res.unwrap_err().unwrap(), Error::from_contract_error(BLEND_INVALID_UTIL_RATE));
+    let res = pool.try_submit(
+        &twin,
+        &twin,
+        &twin,
+        &withdraw(&e, &usdc_id, &f.twin, WITHDRAW_ALL),
+    );
+    assert_eq!(
+        res.unwrap_err().unwrap(),
+        Error::from_contract_error(BLEND_INVALID_UTIL_RATE)
+    );
     assert_eq!(usdc.balance(&twin), twin_before);
 
     let summary = format!(
