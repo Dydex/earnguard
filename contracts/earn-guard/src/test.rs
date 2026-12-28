@@ -8,7 +8,7 @@ extern crate std;
 use std::boxed::Box;
 
 use crate::{
-    exit_requests, EarnGuard, EarnGuardClient, Exited, GuardError, Policy, Reason, BPS,
+    exit_requests, DataKey, EarnGuard, EarnGuardClient, Exited, GuardError, Policy, Reason, BPS,
     REQUEST_WITHDRAW, REQUEST_WITHDRAW_COLLATERAL, WITHDRAW_ALL,
 };
 use blend_contract_sdk::{
@@ -17,7 +17,10 @@ use blend_contract_sdk::{
 };
 use soroban_sdk::{
     contract, contractimpl, contracttype,
-    testutils::{Address as _, BytesN as _, Events as _, Ledger, MockAuth, MockAuthInvoke},
+    testutils::{
+        storage::{Instance as _, Persistent as _},
+        Address as _, BytesN as _, Events as _, Ledger, MockAuth, MockAuthInvoke,
+    },
     token::{StellarAssetClient, TokenClient},
     vec, Address, BytesN, Env, Error, Event as _, IntoVal, String, Symbol,
 };
@@ -729,4 +732,64 @@ fn utilization_ratio_edges() {
     ] {
         assert_eq!(crate::ratio_bps(num, den), want, "{num}/{den}");
     }
+}
+
+// The tests below were added after mutation testing (docs/security-reviews.md):
+// each one notices a change to the contract that no earlier test did.
+
+#[test]
+fn arming_keeps_the_policy_and_the_guard_alive_for_120_days() {
+    let s = setup();
+    s.arm_alice();
+    let key = DataKey::Policy(s.alice.clone(), s.pool.address.clone());
+    s.env.as_contract(&s.guard.address, || {
+        assert_eq!(s.env.storage().persistent().get_ttl(&key), 120 * 17_280);
+        assert_eq!(s.env.storage().instance().get_ttl(), 120 * 17_280);
+    });
+}
+
+#[test]
+fn backstop_trigger_can_be_switched_off() {
+    let s = setup();
+    let mut p = s.policy();
+    p.max_q4w_bps = BPS;
+    s.guard.arm(&s.alice, &s.pool.address, &p);
+    assert_eq!(s.guard.policy(&s.alice, &s.pool.address), Some(p));
+}
+
+#[test]
+fn policy_stays_while_both_buckets_hold_the_same_amount() {
+    let s = setup();
+    StellarAssetClient::new(&s.env, &s.usdc.address).mint(&s.alice, &(1_000 * USDC));
+    s.pool.submit(
+        &s.alice,
+        &s.alice,
+        &s.alice,
+        &vec![&s.env, req(&s.usdc.address, 1_000 * USDC, REQ_SUPPLY)],
+    );
+    s.arm_alice();
+    s.pool.set_status(&2);
+    let part = 250 * USDC;
+    let out = s
+        .guard
+        .mock_auths(&[s.signed_exit(&s.alice, part, part)])
+        .exit(&s.alice, &s.pool.address, &part, &part);
+    assert_eq!(out, 2 * part);
+    let left = s.pool.get_positions(&s.alice);
+    assert_eq!(left.collateral.get(0), left.supply.get(0));
+    assert!(s.guard.policy(&s.alice, &s.pool.address).is_some());
+}
+
+#[test]
+fn utilization_counts_the_interest_borrowers_owe() {
+    let s = setup();
+    s.borrow(80_000 * USDC);
+    s.env.ledger().with_mut(|l| l.timestamp += 365 * 86_400);
+    let d = s.pool.get_reserve(&s.usdc.address).data;
+    let one: i128 = 1_000_000_000_000;
+    assert!(d.d_rate > one * 101 / 100, "over 1% interest: {}", d.d_rate);
+    let want = (d.d_supply * d.d_rate / one) * 10_000 / (d.b_supply * d.b_rate / one);
+    let got = s.guard.read(&s.pool.address, &s.usdc.address).util_bps;
+    assert_eq!(got as i128, want);
+    assert!(got > 8_000, "interest raises utilization: {got}");
 }
