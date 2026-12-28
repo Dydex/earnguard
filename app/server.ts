@@ -19,6 +19,7 @@ import { Asset, Keypair } from "@stellar/stellar-sdk";
 import { fund, invoke } from "../scripts/lib/net.ts";
 import { createUsers, deployStack, usd } from "../scripts/lib/stack.ts";
 import { playground, type State } from "./core.ts";
+import type { Dispatch } from "./watch.ts";
 
 const here = (p: string) => fileURLToPath(new URL(p, import.meta.url));
 const STATE_DIR = here("../.playground/");
@@ -63,7 +64,20 @@ async function bootstrap(): Promise<State> {
 }
 
 const state = await bootstrap();
-const app = playground(state);
+// Jobs wait on timers here, so they last as long as this process does.
+const accepted = new Set<string>();
+const dispatch: Dispatch = async (job, delaySeconds) => {
+  const key = `${job.id}:${job.hop}`;
+  if (accepted.has(key)) return;
+  accepted.add(key);
+  const attempt = () =>
+    void app.work(job).catch((e) => {
+      console.error(`keeper: ${(e as Error).message.split("\n")[0]}; trying again in 10 s`);
+      setTimeout(attempt, 10_000);
+    });
+  setTimeout(attempt, delaySeconds * 1000);
+};
+const app = playground(state, dispatch);
 
 const MIME: Record<string, string> = {
   ".html": "text/html",

@@ -1,20 +1,23 @@
 // Earn Guard playground API, shared by the local server (app/server.ts) and
 // the Vercel function (app/vercel.ts).
 //
-// It holds no state between requests. The deployment and the three testnet
+// It keeps no database. The deployment and the three testnet
 // keys it signs with (deployer = USDCx issuer, borrower, keeper) are passed
-// in. Users keep their own signed exit orders in their browser; the page
-// posts the order to /api/keeper and this code tries it once per call. The
-// guard contract decides whether the exit may happen, so a caller can at most
-// make the keeper pay a testnet fee.
+// in. A visitor hands over signed exit orders once (POST /api/orders) and the
+// hosted keeper watches the pool for them from then on (app/watch.ts), with
+// the page open or closed. POST /api/keeper tries one order once, without
+// holding it. The guard contract decides whether an exit may happen, so a
+// caller can at most make the keeper pay a testnet fee.
 
+import { createHash } from "node:crypto";
 import type { IncomingMessage, ServerResponse } from "node:http";
 import { Keypair, Operation, StrKey } from "@stellar/stellar-sdk";
-import { TESTNET, balance, fund, invoke, read, send, server } from "../scripts/lib/net.ts";
+import { TESTNET, balance, fund, invoke, loadAccount, read, send, server } from "../scripts/lib/net.ts";
 import { attach, type Deployment } from "../scripts/lib/stack.ts";
 import { mainnetSnapshot, type Snapshot } from "../scripts/lib/mainnet.ts";
 import { tryOrder, type TickResult } from "../keeper/keeper.ts";
-import type { ExitOrder } from "../keeper/order.ts";
+import { entryOf, type ExitOrder } from "../keeper/order.ts";
+import { nextDelay, stepOrders, type Dispatch, type Job } from "./watch.ts";
 
 export interface State {
   d: Deployment;
@@ -25,6 +28,10 @@ export interface State {
 
 const REQ = { borrow: 4, repay: 5 };
 const MAX_STRESS_BPS = 9400; // the demo pool's borrow cap is 95%
+const CALM_BPS = 5000;
+const HOT_BPS = 8500;
+const CALM_AFTER_SECONDS = 240; // a run is left on this long, then the shared pool goes back to calm
+const MAX_RUNGS = 5;
 
 export class HttpError extends Error {
   status: number;
@@ -51,7 +58,7 @@ export function describe(r: TickResult): string {
 
 const isBadSeq = (e: unknown) => /txBadSeq|tx_bad_seq/i.test(String((e as Error)?.message ?? e));
 
-export function playground(state: State) {
+export function playground(state: State, dispatch: Dispatch) {
   const deployer = Keypair.fromSecret(state.deployer);
   const borrower = Keypair.fromSecret(state.borrower);
   const keeper = Keypair.fromSecret(state.keeper);
@@ -107,7 +114,22 @@ export function playground(state: State) {
           : { address: state.d.assets.usdc, amount: -delta, request_type: REQ.repay };
       return invoke(borrower, stack.pool, "submit", { from: b, spender: b, to: b, requests: [request] });
     });
+    // The pool is shared, so a run does not stay on for the next visitor.
+    if (t >= HOT_BPS) {
+      const seq = await borrowerSeq();
+      await dispatch({ kind: "calm", id: `calm-${seq}`, hop: 0, borrowerSeq: String(seq) }, CALM_AFTER_SECONDS).catch((e) =>
+        console.error(`calm reset not queued: ${(e as Error).message}`),
+      );
+    }
     return res?.hash ?? null;
+  }
+
+  /** The borrower account's sequence number: it grows with every move of the
+   * pool. A lagging RPC node can answer with an older one, so take the
+   * highest of a few reads. */
+  async function borrowerSeq(): Promise<bigint> {
+    const reads = await Promise.all([0, 1, 2].map(() => loadAccount(borrower.publicKey())));
+    return reads.map((a) => BigInt(a.sequenceNumber())).reduce((a, b) => (a > b ? a : b));
   }
 
   async function faucet(address: string) {
@@ -131,7 +153,7 @@ export function playground(state: State) {
     return { funded: false, paid: true, needTrustline: false, hash: sent.hash };
   }
 
-  async function keep(order: ExitOrder) {
+  function checkOrder(order: ExitOrder) {
     if (order?.guard !== state.d.contracts.guard || order?.pool !== state.d.contracts.pool) {
       throw new HttpError(409, "this order was signed for an older guard contract; reload the page, arm again and sign a new order");
     }
@@ -144,6 +166,48 @@ export function playground(state: State) {
     ) {
       throw new HttpError(400, "malformed order");
     }
+  }
+
+  /** Take over signed orders: one, or a ladder in firing order. */
+  async function hold(input: unknown) {
+    const list = (Array.isArray(input) ? input : []) as ExitOrder[];
+    if (list.length < 1 || list.length > MAX_RUNGS) throw new HttpError(400, `send 1 to ${MAX_RUNGS} orders`);
+    const orders = list.map((o) => {
+      checkOrder(o);
+      if (o.user !== list[0].user) throw new HttpError(400, "all orders must be from one depositor");
+      try {
+        entryOf(o);
+      } catch {
+        throw new HttpError(400, "malformed order");
+      }
+      const { guard, pool, user, asset, collateral, supply, validUntilLedger, entry } = o;
+      return { guard, pool, user, asset, collateral, supply, validUntilLedger, entry };
+    });
+    // Do not hold orders that no armed policy stands behind.
+    const policy = await read(stack.guard, "policy", { user: orders[0].user, pool: stack.pool.id }, keeper.publicKey());
+    if (!policy) throw new HttpError(409, "arm the guard first: there is no policy for this depositor");
+    const id = createHash("sha256").update(orders.map((o) => o.entry).join()).digest("hex").slice(0, 32);
+    await dispatch({ kind: "watch", id, since: Date.now(), hop: 0, orders }, 0);
+    return { holding: orders.length, id };
+  }
+
+  /** One step of a queued job. Throwing makes the queue deliver it again. */
+  async function work(job: Job): Promise<void> {
+    if (job.kind === "calm") {
+      if ((await borrowerSeq()) > BigInt(job.borrowerSeq)) return; // someone moved the pool since; their own reset follows
+      await stress(CALM_BPS);
+      return;
+    }
+    const left = await stepOrders(
+      job.orders,
+      (o) => serial(keeper, () => tryOrder(keeper, o)),
+      (r) => r.status !== "calm" && console.log(`${r.order.user.slice(0, 6)}: ${describe(r)}${r.status === "exited" ? ` ${r.hash}` : ""}`),
+    );
+    if (left.length) await dispatch({ ...job, hop: job.hop + 1, orders: left }, nextDelay((Date.now() - job.since) / 1000));
+  }
+
+  async function keep(order: ExitOrder) {
+    checkOrder(order);
     const r = await serial(keeper, () => tryOrder(keeper, order));
     return {
       status: r.status,
@@ -184,6 +248,7 @@ export function playground(state: State) {
       if (p === "/api/mainnet") return json(res, 200, await mainnet(), 30);
       if (p === "/api/keeper" && !post) return json(res, 200, { keeper: keeper.publicKey() });
       if (p === "/api/keeper" && post) return json(res, 200, await keep((await body(req)).order));
+      if (p === "/api/orders" && post) return json(res, 200, await hold((await body(req)).orders));
       if (p === "/api/faucet" && post) return json(res, 200, await faucet(String((await body(req)).address)));
       if (p === "/api/stress" && post) {
         const hash = await stress(Number((await body(req)).utilBps));
@@ -198,7 +263,7 @@ export function playground(state: State) {
     }
   }
 
-  return { api, config, keeper };
+  return { api, work, config, keeper };
 }
 
 function json(res: ServerResponse, status: number, body: unknown, cacheSeconds = 0): true {

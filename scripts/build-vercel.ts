@@ -8,6 +8,8 @@
 //                        app/vercel.ts. The bundle sits at scripts/lib/ inside
 //                        the function so the wasm paths in scripts/lib/stack.ts
 //                        (../../vendor, ../../artifacts) resolve unchanged.
+//   functions/keeper.func/  the same bundle, started as the queue consumer
+//                        (private: only Vercel Queues can call it)
 //   config.json          /api/* goes to the function, everything else is static.
 
 import { execFileSync } from "node:child_process";
@@ -39,9 +41,22 @@ cpSync(root("vendor/blend-v2"), `${fn}/vendor/blend-v2`, { recursive: true });
 mkdirSync(`${fn}/artifacts`, { recursive: true });
 cpSync(root("artifacts"), `${fn}/artifacts`, { recursive: true });
 
+const vc = { runtime: "nodejs24.x", handler: "scripts/lib/index.mjs", launcherType: "Nodejs", maxDuration: 120 };
+writeFileSync(`${fn}/.vc-config.json`, JSON.stringify(vc, null, 2));
+
+const keeper = `${out}/functions/keeper.func`;
+cpSync(fn, keeper, { recursive: true });
 writeFileSync(
-  `${fn}/.vc-config.json`,
-  JSON.stringify({ runtime: "nodejs24.x", handler: "scripts/lib/index.mjs", launcherType: "Nodejs", maxDuration: 120 }, null, 2),
+  `${keeper}/.vc-config.json`,
+  JSON.stringify(
+    {
+      ...vc,
+      environment: { EG_ENTRY: "keeper" },
+      experimentalTriggers: [{ type: "queue/v2beta", topic: "keeper-jobs", consumer: "keeper", retryAfterSeconds: 10 }],
+    },
+    null,
+    2,
+  ),
 );
 writeFileSync(
   `${out}/config.json`,
