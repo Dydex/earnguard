@@ -62,6 +62,17 @@ export function burnerWallet(passphrase: string): Wallet {
   };
 }
 
+/** True if Freighter is installed and has already allowed this site, so a
+ * returning visitor can be reconnected without a popup. */
+export async function freighterAllowed(): Promise<boolean> {
+  try {
+    const freighter = await import("@stellar/freighter-api");
+    return (await freighter.isConnected()).isConnected && (await freighter.isAllowed()).isAllowed;
+  } catch {
+    return false;
+  }
+}
+
 export async function freighterWallet(passphrase: string): Promise<Wallet> {
   const freighter = await import("@stellar/freighter-api");
   const conn = await freighter.isConnected();

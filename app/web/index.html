@@ -25,7 +25,20 @@
         <a href="https://github.com/Dydex/earnguard" target="_blank" rel="noopener">Source</a>
       </div>
       <span class="pill net">testnet demo</span>
+      <div class="nav-wallet">
+        <button class="btn sm primary" id="nav-connect" aria-haspopup="menu" aria-expanded="false" aria-controls="nav-menu" disabled>Connect wallet</button>
+        <div class="menu" id="nav-menu" role="menu" hidden>
+          <button role="menuitem" data-connect="freighter"><b>Varial / Freighter</b><span>your wallet, switched to Testnet</span></button>
+          <button role="menuitem" data-connect="burner"><b>Burner key</b><span>made in this browser, nothing to install</span></button>
+          <a role="menuitem" id="nav-account" target="_blank" rel="noopener" hidden><b>View account ↗</b><span>on stellar.expert, testnet</span></a>
+          <button role="menuitem" id="nav-disconnect" hidden><b>Disconnect</b><span>this page forgets the wallet; a burner key stays in this browser</span></button>
+        </div>
+      </div>
     </nav>
+    <div class="stale" id="stale" role="alert" hidden>
+      <span><b>This page is out of date.</b> The playground moved to a new guard contract since you opened it, so actions from this tab would go to the old one.</span>
+      <button class="btn sm primary" id="stale-reload">Reload</button>
+    </div>
 
     <header class="hero" id="top">
       <div class="hero-copy">

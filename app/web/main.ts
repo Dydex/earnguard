@@ -1,4 +1,4 @@
-import { Chain, burnerWallet, explain, freighterWallet, type Config, type Wallet } from "./chain.ts";
+import { Chain, burnerWallet, explain, freighterAllowed, freighterWallet, type Config, type Wallet } from "./chain.ts";
 import { WITHDRAW_ALL, signExitOrder } from "../../keeper/order.ts";
 import factsJson from "../../facts.json" with { type: "json" };
 
@@ -657,17 +657,63 @@ function runStep(s: Step) {
 const stress = (bps: number) => async () => (await api("/api/stress", { utilBps: bps })).hash;
 const segButton = (bps: number) => $<HTMLButtonElement>(`.seg button[data-util="${bps}"]`);
 
+// The wallet the visitor chose last: "burner", "freighter" or "none".
+const WALLET_KEY = "earnguard.wallet";
+
+function renderWallet() {
+  const btn = $<HTMLButtonElement>("#nav-connect");
+  const kind = wallet?.kind;
+  btn.classList.toggle("connected", !!wallet);
+  btn.classList.toggle("primary", !wallet);
+  btn.innerHTML = wallet ? `<span class="dot" aria-hidden="true"></span>${short(wallet.address)}` : "Connect wallet";
+  btn.title = wallet ? `${kind === "burner" ? "Burner key" : "Varial / Freighter"}: ${wallet.address}` : "";
+  for (const b of $$<HTMLButtonElement>("[data-connect]")) b.classList.toggle("current", b.dataset.connect === kind);
+  const account = $<HTMLAnchorElement>("#nav-account");
+  account.hidden = !wallet;
+  if (wallet) account.href = `${cfg.explorer}/account/${wallet.address}`;
+  $("#nav-disconnect").hidden = !wallet;
+  $("#wallet-info").innerHTML = wallet
+    ? `<b>${short(wallet.address)}</b> · ${kind === "burner" ? "burner key in this browser, testnet only" : "Varial / Freighter"} · ` +
+      `<a href="${cfg.explorer}/account/${wallet.address}" target="_blank" rel="noopener">account ↗</a>`
+    : "A burner key is created in this browser and never leaves it.";
+  $("#use-burner").classList.toggle("ghost", kind !== "burner");
+  $("#use-freighter").classList.toggle("ghost", kind !== "freighter");
+}
+
 async function connect(kind: "burner" | "freighter") {
   try {
     wallet = kind === "burner" ? burnerWallet(cfg.passphrase) : await freighterWallet(cfg.passphrase);
-    $("#wallet-info").innerHTML =
-      `<b>${short(wallet.address)}</b> · ${kind === "burner" ? "burner key in this browser, testnet only" : "Varial / Freighter"} · ` +
-      `<a href="${cfg.explorer}/account/${wallet.address}" target="_blank" rel="noopener">account ↗</a>`;
-    $("#use-burner").classList.toggle("ghost", kind !== "burner");
-    $("#use-freighter").classList.toggle("ghost", kind !== "freighter");
+    localStorage.setItem(WALLET_KEY, kind);
+    renderWallet();
     await refresh();
   } catch (e) {
     toast("error", "Could not connect", (e as Error).message);
+  }
+}
+
+async function disconnect() {
+  wallet = null;
+  localStorage.setItem(WALLET_KEY, "none");
+  renderWallet();
+  await refresh();
+}
+
+function toggleMenu(open = $("#nav-menu").hidden) {
+  $("#nav-menu").hidden = !open;
+  $("#nav-connect").setAttribute("aria-expanded", String(open));
+  if (open) $<HTMLElement>("#nav-menu > :not([hidden])").focus();
+}
+
+// A tab opened before a redeploy still holds the old contract ids, and would
+// arm or sign against a guard the keeper no longer serves. Check, and ask
+// for a reload instead of failing later.
+async function checkDeployment() {
+  try {
+    const live = (await (await fetch("/api/config", { cache: "no-store" })).json()) as Config;
+    const stale = live.contracts.guard !== cfg.contracts.guard || live.contracts.pool !== cfg.contracts.pool;
+    $("#stale").hidden = !stale;
+  } catch {
+    // offline for a moment; try again later
   }
 }
 
@@ -726,8 +772,41 @@ for (const [input, output] of [["#t-util", "#o-util"], ["#t-q4w", "#o-q4w"]]) {
 }
 // The buttons start disabled in the HTML so a click before this script has
 // loaded the config is never silently lost.
-for (const id of ["#use-burner", "#use-freighter", "#autopilot"]) $<HTMLButtonElement>(id).disabled = false;
-// Returning visitors with a burner key pick up where they left off.
-if (localStorage.getItem("earnguard.burner")) await connect("burner");
-else await refresh();
+$("#nav-connect").onclick = (e) => {
+  e.stopPropagation();
+  toggleMenu();
+};
+for (const b of $$<HTMLButtonElement>("[data-connect]")) {
+  b.onclick = () => {
+    toggleMenu(false);
+    connect(b.dataset.connect as "burner" | "freighter");
+  };
+}
+$("#nav-disconnect").onclick = () => {
+  toggleMenu(false);
+  disconnect();
+};
+document.addEventListener("click", (e) => {
+  if (!$("#nav-menu").hidden && !(e.target as Element).closest(".nav-wallet")) toggleMenu(false);
+});
+document.addEventListener("keydown", (e) => {
+  if (e.key === "Escape" && !$("#nav-menu").hidden) {
+    toggleMenu(false);
+    $("#nav-connect").focus();
+  }
+});
+$("#stale-reload").onclick = () => location.reload();
+document.addEventListener("visibilitychange", () => document.visibilityState === "visible" && checkDeployment());
+setInterval(checkDeployment, 30_000);
+
+for (const id of ["#use-burner", "#use-freighter", "#autopilot", "#nav-connect"]) $<HTMLButtonElement>(id).disabled = false;
+// Returning visitors pick up where they left off: a burner key from this
+// browser, or Freighter if it has already allowed this site (no popup).
+const lastWallet = localStorage.getItem(WALLET_KEY) ?? (localStorage.getItem("earnguard.burner") ? "burner" : "none");
+if (lastWallet === "burner" && localStorage.getItem("earnguard.burner")) await connect("burner");
+else if (lastWallet === "freighter" && (await freighterAllowed())) await connect("freighter");
+else {
+  renderWallet();
+  await refresh();
+}
 setInterval(refresh, 6000);
