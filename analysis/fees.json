@@ -1,0 +1,40 @@
+{
+  "measured_at": "2026-12-28T21:53:02.615Z",
+  "guard": "CAPOQX6GJBOBDJSEXINZ7DEHV2ISYTTKSON6FWZ2FMJERN4YMQTUQKIG",
+  "first_arm": {
+    "hash": "9b856ec735c8bdb22fd200e4a71285bac69d2bb6bf01406265fdf248573ee264",
+    "at": "2026-12-28T12:38:26.000Z",
+    "fee_xlm": 51.6242112,
+    "rent_xlm": 51.6235264
+  },
+  "second_arm": {
+    "hash": "7f0d85f3b8723fc608aa72e8f88833ffa58776811174707219610ff29c8ff691",
+    "at": "2026-12-28T12:38:56.000Z",
+    "fee_xlm": 0.084282,
+    "rent_xlm": 0.0835939
+  },
+  "live_arm": {
+    "count": 20,
+    "min_xlm": 0.0844955,
+    "median_xlm": 0.0893488,
+    "max_xlm": 0.1453237,
+    "last": {
+      "hash": "c5f350484dad51a3e72dcf64232647aea4a6a983e31bef9bab903977636e49f1",
+      "at": "2026-12-28T15:51:06.000Z",
+      "fee_xlm": 0.0906821,
+      "rent_xlm": 0.0899939
+    }
+  },
+  "live_exit": {
+    "count": 20,
+    "min_xlm": 0.0022218,
+    "median_xlm": 0.0023507,
+    "max_xlm": 0.0097307,
+    "last": {
+      "hash": "795a4dce9794e4c5575723edf655dafd5714b05c811ac3ff39217a15abb5baa7",
+      "at": "2026-12-28T15:53:36.000Z",
+      "fee_xlm": 0.0024395,
+      "rent_xlm": 0.0002147
+    }
+  }
+}
