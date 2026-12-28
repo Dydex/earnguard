@@ -1,22 +1,38 @@
-// Regenerate the README's evidence blocks from the chain.
+// Regenerate facts.json and the README's evidence blocks.
 //
-//   npm run evidence
+//   npm run evidence                # everything, including cargo test (~1 min warm)
+//   npm run evidence -- --no-tests  # keep the last recorded test count
+//   npm run evidence -- --offline   # keep the last mainnet, wasm and network reads
 //
-// 1. Reads the live mainnet pool (scripts/lib/mainnet.ts) and records every
-//    number in facts.json as {key, value, source, generated_by, generated_at}.
-// 2. Rewrites each README block between <!-- facts:begin NAME --> and
-//    <!-- facts:end --> from facts.json. Text outside the markers is untouched.
+// Every value in facts.json is {key, value, source, generated_by, generated_at}.
+// Sources:
+//   mainnet.*    live reads of Blend's Fixed v2.1 pool (scripts/lib/mainnet.ts)
+//   wasm.*       sha256 of the repo's wasm files, and of the bytes mainnet runs
+//   tests.*      `cargo test` output
+//   git.*        the repository history
+//   demo.*       the recorded testnet run (deployments/testnet.json, written by npm run demo)
+//   playground.* deployments/playground.json and the live URL
+//   killtest.*   killtests/refused-withdrawals/results/summary.json
 //
-// Nothing in a block is typed by hand: change the renderer here instead.
+// README blocks between <!-- facts:begin NAME --> and <!-- facts:end --> are
+// rewritten from facts.json. Text outside the markers is never touched.
 
-import { readFileSync, writeFileSync, existsSync } from "node:fs";
+import { execFileSync } from "node:child_process";
+import { createHash } from "node:crypto";
+import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
+import { rpc } from "@stellar/stellar-sdk";
 import { MAINNET, mainnetSnapshot } from "./lib/mainnet.ts";
+import { maxEntryTtl } from "./lib/net.ts";
 
 const root = (p: string) => fileURLToPath(new URL(`../${p}`, import.meta.url));
 const FACTS = root("facts.json");
 const README = root("README.md");
-const GENERATED_BY = "npm run evidence";
+const args = process.argv.slice(2);
+const GENERATED_BY = `npm run evidence${args.length ? ` -- ${args.join(" ")}` : ""}`;
+const LIVE_URL = "https://earnguard.vercel.app";
+const TESTNET_EXPLORER = "https://stellar.expert/explorer/testnet";
+const PUBLIC_EXPLORER = "https://stellar.expert/explorer/public";
 
 interface Fact {
   key: string;
@@ -32,42 +48,194 @@ const facts = new Map<string, Fact>(
 const now = new Date().toISOString();
 const put = (key: string, value: Fact["value"], source: string) =>
   facts.set(key, { key, value, source, generated_by: GENERATED_BY, generated_at: now });
-const get = (key: string) => {
+const get = (key: string): Fact["value"] => {
   const f = facts.get(key);
   if (!f) throw new Error(`facts.json has no ${key}`);
   return f.value;
 };
+const has = (key: string) => facts.has(key);
+const sha256 = (b: Uint8Array) => createHash("sha256").update(b).digest("hex");
+const sh = (cmd: string, a: string[]) => execFileSync(cmd, a, { cwd: root("."), encoding: "utf8" });
+
+async function retry<T>(label: string, f: () => Promise<T>, tries = 6): Promise<T> {
+  for (let i = 1; ; i++) {
+    try {
+      return await f();
+    } catch (e) {
+      if (i >= tries) throw new Error(`${label}: ${(e as Error).message}`);
+      await new Promise((r) => setTimeout(r, 2000 * i));
+    }
+  }
+}
 
 // ---------------------------------------------------------------- mainnet
 
-const s = await mainnetSnapshot();
-const poolLink = `https://stellar.expert/explorer/public/contract/${MAINNET.pool}`;
-const src = `${poolLink} via scripts/lib/mainnet.ts mainnetSnapshot(), mainnet ledger ${s.ledger}`;
-const usdc = (v: bigint) => Number(v) / 1e7; // USDC has 7 decimals on Stellar
-put("mainnet.ledger", s.ledger, `https://stellar.expert/explorer/public/ledger/${s.ledger}`);
-put("mainnet.read_at", s.at, src);
-put("mainnet.pool", MAINNET.pool, poolLink);
-put("mainnet.is_pool", s.isPool, `pool factory ${MAINNET.poolFactory} is_pool(), ledger ${s.ledger}`);
-put("mainnet.usdc_supplied", usdc(s.supplied), `${src}: get_reserve b_supply × b_rate`);
-put("mainnet.usdc_borrowed", usdc(s.borrowed), `${src}: get_reserve d_supply × d_rate`);
-put("mainnet.usdc_free", usdc(s.supplied - s.borrowed), `${src}: supplied − borrowed`);
-put("mainnet.util_bps", s.utilBps, `${src}: borrowed ÷ supplied`);
-put("mainnet.borrow_cap_bps", s.maxUtilBps, `${src}: get_reserve config.max_util`);
-put("mainnet.q4w_bps", s.q4wBps, `${src}: backstop pool_data q4w_pct`);
-put("mainnet.status", s.status, `${src}: get_config status`);
+const offline = args.includes("--offline");
+const poolLink = `${PUBLIC_EXPLORER}/contract/${MAINNET.pool}`;
+const vendored = [
+  ["pool", "vendor/blend-v2/pool.wasm", MAINNET.pool],
+  ["backstop", "vendor/blend-v2/backstop.wasm", MAINNET.backstop],
+  ["pool_factory", "vendor/blend-v2/pool_factory.wasm", MAINNET.poolFactory],
+] as const;
+
+if (!offline) {
+  const s = await retry("mainnet snapshot", mainnetSnapshot);
+  const src = `${poolLink} via scripts/lib/mainnet.ts mainnetSnapshot(), mainnet ledger ${s.ledger}`;
+  const usdc = (v: bigint) => Number(v) / 1e7; // USDC has 7 decimals on Stellar
+  put("mainnet.ledger", s.ledger, `${PUBLIC_EXPLORER}/ledger/${s.ledger}`);
+  put("mainnet.read_at", s.at, src);
+  put("mainnet.pool", MAINNET.pool, poolLink);
+  put("mainnet.is_pool", s.isPool, `pool factory ${MAINNET.poolFactory} is_pool(), ledger ${s.ledger}`);
+  put("mainnet.usdc_supplied", usdc(s.supplied), `${src}: get_reserve b_supply × b_rate`);
+  put("mainnet.usdc_borrowed", usdc(s.borrowed), `${src}: get_reserve d_supply × d_rate`);
+  put("mainnet.usdc_free", usdc(s.supplied - s.borrowed), `${src}: supplied − borrowed`);
+  put("mainnet.util_bps", s.utilBps, `${src}: borrowed ÷ supplied`);
+  put("mainnet.borrow_cap_bps", s.maxUtilBps, `${src}: get_reserve config.max_util`);
+  put("mainnet.q4w_bps", s.q4wBps, `${src}: backstop pool_data q4w_pct`);
+  put("mainnet.status", s.status, `${src}: get_config status`);
+
+  // ---------------------------------------------------------------- wasm
+
+  const mainnetRpc = new rpc.Server(MAINNET.rpcUrl);
+  for (const [name, file, id] of vendored) {
+    const local = sha256(readFileSync(root(file)));
+    const live = sha256(await retry(`mainnet wasm ${name}`, () => mainnetRpc.getContractWasmByContractId(id)));
+    put(`wasm.${name}.repo_sha256`, local, `sha256 of ${file}`);
+    put(`wasm.${name}.mainnet_sha256`, live, `sha256 of the code mainnet contract ${id} runs (RPC getContractWasmByContractId)`);
+    put(`wasm.${name}.matches_mainnet`, local === live, `compare wasm.${name}.repo_sha256 and wasm.${name}.mainnet_sha256`);
+}
+put("wasm.guard.sha256", sha256(readFileSync(root("artifacts/earn_guard.wasm"))), "sha256 of artifacts/earn_guard.wasm");
+
+// ---------------------------------------------------------------- network limits
+
+const ttl = await retry("testnet max_entry_ttl", maxEntryTtl);
+put("network.max_entry_ttl_ledgers", ttl, "testnet config setting StateArchival.maxEntryTtl (scripts/lib/net.ts maxEntryTtl())");
+put("network.max_entry_ttl_days", Math.round((ttl * 5) / 86_400), "network.max_entry_ttl_ledgers × 5 s per ledger");
+}
+
+// ---------------------------------------------------------------- tests
+
+if (!args.includes("--no-tests")) {
+  const out = sh("cargo", ["test", "--quiet"]);
+  let passed = 0;
+  let failed = 0;
+  for (const m of out.matchAll(/test result: (\w+)\. (\d+) passed; (\d+) failed/g)) {
+    passed += Number(m[2]);
+    failed += Number(m[3]);
+  }
+  const guardTests = (readFileSync(root("contracts/earn-guard/src/test.rs"), "utf8").match(/#\[test\]/g) ?? []).length;
+  put("tests.passed", passed, "cargo test (all workspace crates)");
+  put("tests.failed", failed, "cargo test (all workspace crates)");
+  put("tests.earn_guard", guardTests, "#[test] functions in contracts/earn-guard/src/test.rs");
+}
+
+// ---------------------------------------------------------------- git
+
+const firstCommit = sh("git", ["rev-list", "--max-parents=0", "HEAD"]).trim();
+put("git.first_commit", firstCommit.slice(0, 7), `git rev-list --max-parents=0 HEAD`);
+put("git.first_commit_date", sh("git", ["show", "-s", "--format=%cs", firstCommit]).trim(), `git show -s ${firstCommit.slice(0, 7)}`);
+put("git.commits", Number(sh("git", ["rev-list", "--count", "HEAD"]).trim()), "git rev-list --count HEAD");
+put("git.commit_days", sh("git", ["log", "--format=%cs"]).trim().split("\n").filter((v, i, a) => a.indexOf(v) === i).sort().join(", "), "git log --format=%cs");
+
+// ---------------------------------------------------------------- demo (recorded testnet run)
+
+const run = JSON.parse(readFileSync(root("deployments/testnet.json"), "utf8"));
+const runSrc = "deployments/testnet.json (written by npm run demo)";
+put("demo.recorded_at", run.deployedAt, runSrc);
+put("demo.guard", run.contracts.guard, `${TESTNET_EXPLORER}/contract/${run.contracts.guard}`);
+put("demo.pool", run.contracts.pool, `${TESTNET_EXPLORER}/contract/${run.contracts.pool}`);
+for (const [k, h] of Object.entries(run.demo?.txs ?? {}) as [string, unknown][]) {
+  if (typeof h === "string" && /^[0-9a-f]{64}$/.test(h)) put(`demo.tx.${k}`, h, `${TESTNET_EXPLORER}/tx/${h}`);
+}
+for (const [k, v] of Object.entries(run.demo?.measured ?? {}) as [string, string | number][]) put(`demo.${k}`, v, runSrc);
+
+// ---------------------------------------------------------------- playground
+
+const pg = JSON.parse(readFileSync(root("deployments/playground.json"), "utf8"));
+put("playground.url", LIVE_URL, LIVE_URL);
+put("playground.guard", pg.contracts.guard, `${TESTNET_EXPLORER}/contract/${pg.contracts.guard}`);
+put("playground.pool", pg.contracts.pool, `${TESTNET_EXPLORER}/contract/${pg.contracts.pool}`);
+
+// ---------------------------------------------------------------- kill test
+
+const ktPath = root("killtests/refused-withdrawals/results/summary.json");
+if (existsSync(ktPath)) {
+  const kt = JSON.parse(readFileSync(ktPath, "utf8"));
+  const ktSrc = "killtests/refused-withdrawals/results/summary.json (run.sh, summarize.py)";
+  put("killtest.verdict", kt.verdict, ktSrc);
+  for (const w of ["stress", "control"]) {
+    for (const k of ["ledgers_scanned", "ledgers_missing", "submits", "withdraws", "withdraw_failed", "refused_1207"]) {
+      put(`killtest.${w}.${k}`, kt[w][k], ktSrc);
+    }
+  }
+}
 
 // ---------------------------------------------------------------- render
 
 const money = (v: Fact["value"]) => `$${(Number(v) / 1e6).toFixed(2)}M`;
 const pct = (bps: Fact["value"], digits = 1) => `${(Number(bps) / 100).toFixed(digits)}%`;
 const statusText = (n: number) => (n <= 1 ? "active" : n < 6 ? "on ice or frozen" : "setup");
+const short = (h: Fact["value"]) => `${String(h).slice(0, 8)}…${String(h).slice(-4)}`;
+const txLink = (key: string) => `[\`${short(get(key))}\`](${TESTNET_EXPLORER}/tx/${get(key)})`;
+const contractLink = (key: string, net = TESTNET_EXPLORER) => `[\`${short(get(key))}\`](${net}/contract/${get(key)})`;
+const day = (iso: Fact["value"]) => String(iso).slice(0, 10);
 
 const blocks: Record<string, () => string> = {
+  headline: () =>
+    [
+      `On testnet, running Blend's mainnet contract bytes, a guarded depositor got`,
+      `${get("demo.alice_usdc_after_exit")} USDCx back the moment utilization crossed her 90% line`,
+      `(${txLink("demo.tx.keeper_exit_alice")}), and her unguarded twin's withdrawal, signed at the same`,
+      `moment, was refused on chain by Blend with error ${get("demo.bob_refusal_code")} (${txLink("demo.tx.bob_withdraw_refused")}).`,
+      `The pool behind Varial Earn holds ${money(get("mainnet.usdc_supplied"))} of USDC at`,
+      `${pct(get("mainnet.util_bps"))} utilization today. We have not shown a depositor refused on mainnet:`,
+      has("killtest.verdict")
+        ? `the [kill test](killtests/refused-withdrawals/RESULT.md) over the YieldBlox drain came back **${get("killtest.verdict")}**.`
+        : `the [kill test](killtests/refused-withdrawals/README.md) over the YieldBlox drain has not finished yet.`,
+    ].join("\n"),
+
+  glance: () =>
+    [
+      `- **Theme:** open (Stellar Hacks: Full Orbit) · **network:** Stellar testnet; mainnet read-only`,
+      `- **Live app:** ${get("playground.url")} · guard ${contractLink("playground.guard")} · pool ${contractLink("playground.pool")}`,
+      `- **Recorded run:** guard ${contractLink("demo.guard")}, ${day(get("demo.recorded_at"))} ([deployments/testnet.json](deployments/testnet.json))`,
+      `- **Same bytes as mainnet:** Blend pool, backstop and factory wasm hashes match mainnet: ${["pool", "backstop", "pool_factory"].map((n) => `${n} ${get(`wasm.${n}.matches_mainnet`) ? "✓" : "✗"}`).join(", ")}`,
+      `- **Tests:** ${get("tests.passed")} passing, ${get("tests.failed")} failing (\`cargo test\`; ${get("tests.earn_guard")} on the guard, run against Blend's real v2 wasm)`,
+      `- **Security:** no review round, no paid audit ([docs/security-reviews.md](docs/security-reviews.md))`,
+      `- **Partners:** Blend (protocol the guard acts on) and Varial Earn (the pool it targets) are named, not partners. No partner integrations.`,
+      `- **Built:** all code written from ${get("git.first_commit_date")} (first commit \`${get("git.first_commit")}\`), inside the window; ${get("git.commits")} commits on ${get("git.commit_days")}`,
+      `- **Toolchain:** Rust 1.100.1 (rust-toolchain.toml), soroban-sdk 25, Node ≥ 22.18, @stellar/stellar-sdk 17`,
+    ].join("\n"),
+
+  verify: () =>
+    [
+      `| To check | Do this |`,
+      `|---|---|`,
+      `| You want to see it first | demo video: planned, not recorded yet. Until then, the live app below shows the same flow in about two minutes. |`,
+      `| It's deployed | guard ${contractLink("playground.guard")} (live app) and ${contractLink("demo.guard")} (recorded run). Guard wasm sha256 \`${String(get("wasm.guard.sha256")).slice(0, 16)}…\`; \`npm run build:contracts\` rebuilds it and CI compares the bytes. |`,
+      `| The mechanism fires | keeper exit ${txLink("demo.tx.keeper_exit_alice")} and the twin's refusal ${txLink("demo.tx.bob_withdraw_refused")} |`,
+      `| Try it yourself | open ${get("playground.url")}, click *Use a burner key*, run the five steps, then press **92%**: the keeper log shows your USDCx coming back |`,
+      `| Tests pass | \`cargo test\` (${get("tests.passed")} tests) |`,
+      `| The evidence reproduces | \`npm run demo\` replays the whole run on testnet; \`npm run evidence\` re-reads mainnet and rewrites every number in this README |`,
+      `| The reviews are real | none were run: [docs/security-reviews.md](docs/security-reviews.md) says so and lists what the tests cover |`,
+    ].join("\n"),
+
+  numbers: () =>
+    [
+      `| Stellar component | what it does here | measured |`,
+      `|---|---|---|`,
+      `| Soroban authorization entry | the exit order: one signature covers \`exit\` and Blend's \`submit\` | signed once; reuse refused (demo step 6) |`,
+      `| Soroban contract (Earn Guard) | stores the policy, re-reads the pool, gates the exit | arm fee ${get("demo.arm_fee_xlm")} XLM; exit fee ${get("demo.exit_fee_xlm")} XLM, paid by the keeper |`,
+      `| Blend v2 pool \`submit\` | moves the USDC straight from the pool to the depositor | ${get("demo.alice_usdc_before_exit")} → ${get("demo.alice_usdc_after_exit")} USDCx in one transaction |`,
+      `| Blend pool factory \`is_pool\` | \`arm\` accepts only pools Blend itself deployed | mainnet Fixed v2.1: ${get("mainnet.is_pool")} |`,
+      `| Network config \`max_entry_ttl\` | caps how long a signed order can stay valid | ${Number(get("network.max_entry_ttl_ledgers")).toLocaleString("en-US")} ledgers, about ${get("network.max_entry_ttl_days")} days |`,
+    ].join("\n"),
+
   mainnet: () => {
     const ledger = Number(get("mainnet.ledger"));
     return [
       `The live mainnet pool that Varial Earn deposits into, read at mainnet ledger`,
-      `[${ledger}](https://stellar.expert/explorer/public/ledger/${ledger}) on ${String(get("mainnet.read_at")).slice(0, 16).replace("T", " ")} UTC`,
+      `[${ledger}](${PUBLIC_EXPLORER}/ledger/${ledger}) on ${String(get("mainnet.read_at")).slice(0, 16).replace("T", " ")} UTC`,
       `(\`npm run evidence\` regenerates this table; \`npm run snapshot\` prints the same reads):`,
       ``,
       `| [Fixed v2.1](${poolLink}) USDC reserve | value |`,
@@ -80,14 +248,64 @@ const blocks: Record<string, () => string> = {
       `| pool status | ${statusText(Number(get("mainnet.status")))} |`,
     ].join("\n");
   },
+
+  "first-case": () =>
+    [
+      `Recorded ${day(get("demo.recorded_at"))} by \`npm run demo\` on our own testnet deployment of Blend v2`,
+      `(same pool, backstop and factory bytes as mainnet). Every row is a transaction you can open.`,
+      ``,
+      `| step | what happened | check |`,
+      `|---|---|---|`,
+      `| 1 | Alice arms a guard at 90% utilization and signs one exit order (arm fee ${get("demo.arm_fee_xlm")} XLM) | ${txLink("demo.tx.arm_alice")} |`,
+      `| 2 | A borrower takes the pool to 85%: the keeper holds | ${txLink("demo.tx.borrow_850")} |`,
+      `| 3 | The borrower takes it to ${pct(get("demo.util_bps_when_keeper_acts"), 0)}; Bob signs a full withdrawal while cash is still free | ${txLink("demo.tx.borrow_920")} |`,
+      `| 4 | **The keeper submits Alice's order: ${get("demo.alice_usdc_before_exit")} → ${get("demo.alice_usdc_after_exit")} USDCx** (exit fee ${get("demo.exit_fee_xlm")} XLM, paid by the keeper) | ${txLink("demo.tx.keeper_exit_alice")} |`,
+      `| 5 | **Bob's withdrawal lands next and is refused by Blend (error ${get("demo.bob_refusal_code")}); his wallet stays at ${get("demo.bob_usdc_after_refusal")}** | ${txLink("demo.tx.bob_withdraw_refused")} |`,
+      `| 6 | Alice re-arms; her used order still fails (Soroban spent its nonce) | ${txLink("demo.tx.rearm_alice")} |`,
+    ].join("\n"),
+
+  hashes: () =>
+    [
+      `| contract | sha256 in this repo | mainnet contract running it | match |`,
+      `|---|---|---|---|`,
+      ...vendored.map(
+        ([n, file, id]) =>
+          `| Blend ${n} ([${file}](${file})) | \`${String(get(`wasm.${n}.repo_sha256`)).slice(0, 16)}…\` | [\`${id.slice(0, 8)}…\`](${PUBLIC_EXPLORER}/contract/${id}) | ${get(`wasm.${n}.matches_mainnet`) ? "yes" : "**no**"} |`,
+      ),
+      `| Earn Guard ([artifacts/earn_guard.wasm](artifacts/earn_guard.wasm)) | \`${String(get("wasm.guard.sha256")).slice(0, 16)}…\` | not deployed on mainnet | rebuild: \`npm run build:contracts\`; CI compares |`,
+    ].join("\n"),
+
+  killtest: () =>
+    has("killtest.verdict")
+      ? [
+          `| window | ledgers scanned | Blend withdraw calls | failed on chain | refused with 1207 |`,
+          `|---|---|---|---|---|`,
+          ...["stress", "control"].map(
+            (w) =>
+              `| ${w === "stress" ? "YieldBlox drain, 2026-02-22" : "control, 2026-02-15"} | ${get(`killtest.${w}.ledgers_scanned`)} (missing ${get(`killtest.${w}.ledgers_missing`)}) | ${get(`killtest.${w}.withdraws`)} | ${get(`killtest.${w}.withdraw_failed`)} | ${get(`killtest.${w}.refused_1207`)} |`,
+          ),
+          ``,
+          `Verdict against the criterion written before the run: **${get("killtest.verdict")}** ([RESULT.md](killtests/refused-withdrawals/RESULT.md)).`,
+        ].join("\n")
+      : "The kill test has not finished yet; see [killtests/refused-withdrawals](killtests/refused-withdrawals/README.md).",
 };
 
 let readme = readFileSync(README, "utf8");
+const markers = [...readme.matchAll(/<!-- facts:(begin [\w-]+|end) -->/g)].map((m) => m[1]);
+markers.forEach((m, i) => {
+  const want = i % 2 === 0 ? "begin" : "end";
+  if (!m.startsWith(want)) throw new Error(`README facts markers out of order at marker ${i + 1} (${m})`);
+});
+const rendered: string[] = [];
 for (const [name, render] of Object.entries(blocks)) {
-  const re = new RegExp(`(<!-- facts:begin ${name} -->\\n)[\\s\\S]*?(\\n<!-- facts:end -->)`);
-  if (!re.test(readme)) throw new Error(`README has no facts block "${name}"`);
-  readme = readme.replace(re, (_m, a, b) => `${a}${render()}${b}`);
+  // Lazy match from this block's begin marker to the first end marker after it.
+  // The newlines sit outside both markers, so an empty block cannot run on into
+  // the next block's end marker.
+  const re = new RegExp(`(<!-- facts:begin ${name} -->)[\\s\\S]*?(<!-- facts:end -->)`);
+  if (!re.test(readme)) continue;
+  readme = readme.replace(re, (_m, a, b) => `${a}\n${render()}\n${b}`);
+  rendered.push(name);
 }
 writeFileSync(README, readme);
 writeFileSync(FACTS, JSON.stringify([...facts.values()].sort((a, b) => a.key.localeCompare(b.key)), null, 2) + "\n");
-console.log(`facts.json: ${facts.size} facts · README blocks: ${Object.keys(blocks).join(", ")} · mainnet ledger ${s.ledger}`);
+console.log(`facts.json: ${facts.size} facts · README blocks: ${rendered.join(", ")} · mainnet ledger ${get("mainnet.ledger")}${offline ? " (offline: kept)" : ""}`);
