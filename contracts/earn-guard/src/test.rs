@@ -612,3 +612,63 @@ fn both_buckets_in_one_exit() {
         .exit(&s.alice, &s.pool.address, &WITHDRAW_ALL, &WITHDRAW_ALL);
     assert_eq!(out, 1_500 * USDC);
 }
+
+/// Every combination of thresholds, readings and pool statuses around the
+/// edges, against the rule as the README states it: utilization at or above
+/// the line wins, then the backstop queue at or above its line, then on ice
+/// or frozen (status 2 to 5) if the user asked for it; otherwise calm.
+#[test]
+fn trip_rule_at_every_edge() {
+    let e = Env::default();
+    let asset = Address::generate(&e);
+    let around = |x: u32| [0, x.saturating_sub(1), x, x.saturating_add(1), BPS, BPS + 1, u32::MAX];
+    let mut cases = 0u32;
+    for max_util in [1, 5_000, 8_999, 9_000, 9_001, BPS - 1] {
+        for max_q4w in [1, 3_000, BPS] {
+            for exit_on_ice in [false, true] {
+                let policy = Policy { asset: asset.clone(), max_util_bps: max_util, max_q4w_bps: max_q4w, exit_on_ice };
+                for util_bps in around(max_util) {
+                    for q4w_bps in around(max_q4w) {
+                        for status in 0..=7u32 {
+                            let want = if util_bps >= max_util {
+                                Reason::Utilization
+                            } else if q4w_bps >= max_q4w {
+                                Reason::BackstopQueue
+                            } else if exit_on_ice && (2..=5).contains(&status) {
+                                Reason::PoolOnIce
+                            } else {
+                                Reason::Calm
+                            };
+                            let got = crate::trip_reason(&policy, &crate::Reading { util_bps, q4w_bps, status });
+                            assert_eq!(got, want, "util {util_bps}/{max_util} q4w {q4w_bps}/{max_q4w} status {status} ice {exit_on_ice}");
+                            cases += 1;
+                        }
+                    }
+                }
+            }
+        }
+    }
+    assert_eq!(cases, 6 * 3 * 2 * 7 * 7 * 8);
+}
+
+/// Utilization in bps rounds down, never reads a missing or empty reserve as
+/// tripped, and saturates instead of wrapping.
+#[test]
+fn utilization_ratio_edges() {
+    for (num, den, want) in [
+        (0, 0, 0),
+        (5, 0, 0),
+        (0, 5, 0),
+        (-5, 10, 0),
+        (5, -10, 0),
+        (1, 3, 3_333),
+        (2, 3, 6_666),
+        (8_999_999, 10_000_000, 8_999),
+        (9, 10, 9_000),
+        (10, 10, BPS),
+        (11, 10, 11_000),
+        (i128::MAX / BPS as i128, 1, u32::MAX),
+    ] {
+        assert_eq!(crate::ratio_bps(num, den), want, "{num}/{den}");
+    }
+}
