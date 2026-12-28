@@ -3,7 +3,7 @@
 **Stop-loss orders for Blend deposits on Stellar: sign once, and when the pool
 runs short of cash a keeper sends your deposit back to your own wallet.**
 
-[Live app](https://earnguard.vercel.app) · [Security reviews](docs/security-reviews.md) · [Kill test](killtests/refused-withdrawals/README.md) · [Facts file](facts.json) · Demo video: planned, not recorded yet
+[Live app](https://earnguard.vercel.app) · [Mainnet fork test](contracts/earn-guard/tests/mainnet_fork.rs) · [Depositor scan](analysis/exposure/RESULT.md) · [SDK](sdk/README.md) · [Security reviews](docs/security-reviews.md) · [Kill test](killtests/refused-withdrawals/README.md) · [Facts file](facts.json) · Demo video: planned, not recorded yet
 
 A depositor sets when they want out (utilization, the backstop's withdrawal
 queue, or the pool going on ice) and signs one Soroban authorization entry.
@@ -37,7 +37,9 @@ has no outside users yet, and no review round has been run.
 | It's deployed | guard [`CAPOQX6G…QKIG`](https://stellar.expert/explorer/testnet/contract/CAPOQX6GJBOBDJSEXINZ7DEHV2ISYTTKSON6FWZ2FMJERN4YMQTUQKIG) (live app) and [`CCLTEJO6…3TRZ`](https://stellar.expert/explorer/testnet/contract/CCLTEJO6ZR4JSYOJB664EBKO3ZAHMHER2UGWHTWHNXHEJZQRFAQ63TRZ) (recorded run), both running `artifacts/earn_guard.wasm` (sha256 `8e1d623ddb5ff8c5…`, compared against testnet: playground ✓, demo ✓). `npm run build:contracts` rebuilds it; CI compares the rebuilt bytes. |
 | The mechanism fires | keeper exit [`e52123ed…9479`](https://stellar.expert/explorer/testnet/tx/e52123ed804533e28a3fec413564e8dea43e11b493f862e12750c6d856fd9479) and the twin's refusal [`63fe6e72…f3be`](https://stellar.expert/explorer/testnet/tx/63fe6e724a477cacd9dc21a9a91f147b436043088790b8a99b5e0280875af3be) |
 | Try it yourself | open https://earnguard.vercel.app, click *Use a burner key*, run the five steps, then press **92%**: the keeper log shows your USDCx coming back |
-| Tests pass | `cargo test` (19 tests) |
+| It works on mainnet's real state | `npm run fork`: Blend's deployed code and real positions, copied from mainnet ledger [66233902](https://stellar.expert/explorer/public/ledger/66233902), run locally with the guard ([what happens](#the-first-case)) |
+| It keeps working | the [canary workflow](.github/workflows/canary.yml) runs a two-rung guarded exit on the live app every 30 minutes, through its public API |
+| Tests pass | `cargo test` (21 tests, one of them the mainnet fork; the trip rule is checked over 14,112 edge combinations) |
 | The evidence reproduces | `npm run demo` replays the whole run on testnet; `npm run evidence` re-reads mainnet and rewrites every number in this README |
 | The reviews are real | none were run: [docs/security-reviews.md](docs/security-reviews.md) says so and lists what the tests cover |
 <!-- facts:end -->
@@ -49,10 +51,10 @@ has no outside users yet, and no review round has been run.
 - **Live app:** https://earnguard.vercel.app · guard [`CAPOQX6G…QKIG`](https://stellar.expert/explorer/testnet/contract/CAPOQX6GJBOBDJSEXINZ7DEHV2ISYTTKSON6FWZ2FMJERN4YMQTUQKIG) · pool [`CBU3BACU…FNL4`](https://stellar.expert/explorer/testnet/contract/CBU3BACU7SV6KPB4FYNNSRISUPLE6GO3LQTQRSPH3YLZRAGFW52MFNL4)
 - **Recorded run:** guard [`CCLTEJO6…3TRZ`](https://stellar.expert/explorer/testnet/contract/CCLTEJO6ZR4JSYOJB664EBKO3ZAHMHER2UGWHTWHNXHEJZQRFAQ63TRZ), 2026-12-28 ([deployments/testnet.json](deployments/testnet.json))
 - **Same bytes as mainnet:** Blend pool, backstop and factory wasm hashes match mainnet: pool ✓, backstop ✓, pool_factory ✓
-- **Tests:** 19 passing, 0 failing (`cargo test`; 17 on the guard, run against Blend's real v2 wasm)
+- **Tests:** 21 passing, 0 failing (`cargo test`; 19 on the guard, run against Blend's real v2 wasm)
 - **Security:** no review round, no paid audit ([docs/security-reviews.md](docs/security-reviews.md))
 - **Partners:** Blend (protocol the guard acts on) and Varial Earn (the pool it targets) are named, not partners. No partner integrations.
-- **Built:** all code written from 2026-12-24 (first commit `08f9441`), inside the window; 69 commits on 2026-12-24, 2026-12-27, 2026-12-28
+- **Built:** all code written from 2026-12-24 (first commit `08f9441`), inside the window; 77 commits on 2026-12-24, 2026-12-27, 2026-12-28
 - **Toolchain:** Rust 1.100.1 (rust-toolchain.toml), soroban-sdk 25, Node ≥ 22.18, @stellar/stellar-sdk 17
 <!-- facts:end -->
 
