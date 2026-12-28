@@ -19,7 +19,9 @@ jobs:
         with:
           node-version: 24
       - run: npm ci
-      - run: node scripts/canary.ts https://earnguard.vercel.app | tee canary.log
+      # shell: bash adds pipefail, so tee does not hide a failed canary.
+      - shell: bash
+        run: node scripts/canary.ts https://earnguard.vercel.app | tee canary.log
       - if: always()
         uses: actions/upload-artifact@v4
         with:
