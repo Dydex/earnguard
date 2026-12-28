@@ -1,10 +1,13 @@
-"""Find every address whose Blend Positions entry in one pool changed on one UTC day.
+"""Read one UTC day of a Blend pool's history from its ledger entry changes.
 
 usage: scan.py <date YYYY-MM-DD> <pool contract id> [workers] [max_ledgers]
 
 Reads the AWS public Stellar archive (one parquet file per ledger) and writes
-results/<date>.jsonl, one line per address: {address, ledger, entry} with the
-last change seen that day, plus results/<date>.done.json.
+  results/<date>.jsonl       one line per address whose Positions entry changed:
+                             {address, ledger, entry}, the last change that day
+  results/<date>.util.jsonl  one line per ledger where a reserve's ResData changed:
+                             {ledger, at, asset, b_supply, b_rate, d_supply, d_rate, util_bps}
+  results/<date>.done.json   ledgers read and missing
 """
 import concurrent.futures as cf, json, os, re, sys, time, urllib.parse, urllib.request
 import duckdb
@@ -54,21 +57,33 @@ def scan(date, seq, pool):
         f.write(raw)
     try:
         rows = duckdb.connect().execute(f"""
-          select ch.entry_data
-          from (select unnest(transactions) t from '{path}') l, unnest(l.t.operations) u(o), unnest(o.ledger_entry_changes) v(ch)
+          select l.closed_at, ch.entry_data
+          from (select closed_at, unnest(transactions) t from '{path}') l, unnest(l.t.operations) u(o), unnest(o.ledger_entry_changes) v(ch)
           where l.t.successful and ch.ledger_entry_type = 'contract_data'
             and ch.change_type in ('created', 'updated', 'restored')
-            and ch.entry_data like '%"contract":"{pool}"%' and ch.entry_data like '%"symbol":"Positions"%'
+            and ch.entry_data like '%"contract":"{pool}"%'
+            and (ch.entry_data like '%"symbol":"Positions"%' or ch.entry_data like '%"symbol":"ResData"%')
         """).fetchall()
     finally:
         os.remove(path)
-    found = []
-    for (entry,) in rows:
+    found, util = [], {}
+    for closed_at, entry in rows:
         cd = json.loads(entry)["contract_data"]
         key = cd["key"].get("vec") or []
-        if cd.get("contract") == pool and len(key) == 2 and key[0].get("symbol") == "Positions" and "address" in key[1]:
+        if cd.get("contract") != pool or len(key) != 2 or "address" not in key[1]:
+            continue
+        if key[0].get("symbol") == "Positions":
             found.append((key[1]["address"], cd["val"]))
-    return seq, found
+        elif key[0].get("symbol") == "ResData":
+            v = {e["key"]["symbol"]: e["val"] for e in cd["val"]["map"]}
+            n = lambda k: int(next(iter(v[k].values())))
+            b = n("b_supply") * n("b_rate")
+            d = n("d_supply") * n("d_rate")
+            # Several changes in one ledger: the last one written is the ledger's closing state.
+            util[key[1]["address"]] = dict(ledger=seq, at=str(closed_at), asset=key[1]["address"], b_supply=n("b_supply"),
+                                           b_rate=n("b_rate"), d_supply=n("d_supply"), d_rate=n("d_rate"),
+                                           util_bps=(d * 10_000 // b) if b else 0)
+    return seq, (found, list(util.values()))
 
 
 def main():
@@ -78,12 +93,14 @@ def main():
     seqs = ledgers_of(date, cap)[:cap]
     res = os.path.join(HERE, "results")
     os.makedirs(res, exist_ok=True)
-    last, missing, t0 = {}, [], time.time()
+    last, utils, missing, t0 = {}, [], [], time.time()
     with cf.ThreadPoolExecutor(workers) as ex:
-        for i, (seq, found) in enumerate(ex.map(lambda s: scan(date, s, pool), seqs), 1):
-            if found is None:
+        for i, (seq, got) in enumerate(ex.map(lambda s: scan(date, s, pool), seqs), 1):
+            if got is None:
                 missing.append(seq)
                 continue
+            found, util = got
+            utils += util
             for addr, val in found:
                 if addr not in last or last[addr]["ledger"] <= seq:
                     last[addr] = {"address": addr, "ledger": seq, "entry": val}
@@ -92,8 +109,11 @@ def main():
     with open(os.path.join(res, f"{date}.jsonl"), "w") as f:
         for r in sorted(last.values(), key=lambda r: r["address"]):
             f.write(json.dumps(r) + "\n")
+    with open(os.path.join(res, f"{date}.util.jsonl"), "w") as f:
+        for r in sorted(utils, key=lambda r: (r["ledger"], r["asset"])):
+            f.write(json.dumps(r) + "\n")
     meta = dict(date=date, pool=pool, ledgers=len(seqs), first=seqs[0] if seqs else None, last=seqs[-1] if seqs else None,
-                missing=missing, addresses=len(last), seconds=round(time.time() - t0))
+                missing=missing, addresses=len(last), reserve_changes=len(utils), seconds=round(time.time() - t0))
     json.dump(meta, open(os.path.join(res, f"{date}.done.json"), "w"), indent=1)
     print(json.dumps({k: v for k, v in meta.items() if k != "missing"} | {"missing": len(missing)}))
 

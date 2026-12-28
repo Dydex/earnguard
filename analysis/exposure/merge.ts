@@ -53,6 +53,28 @@ for (const f of readdirSync(RES).filter((f) => /^\d{4}-\d\d-\d\d\.jsonl$/.test(f
   }
 }
 const addresses = [...lastSeen.keys()].sort();
+
+// USDC utilization over the window, time-weighted between reserve changes.
+interface UtilRow {
+  ledger: number;
+  at: string;
+  asset: string;
+  util_bps: number;
+}
+const series: UtilRow[] = readdirSync(RES)
+  .filter((f) => f.endsWith(".util.jsonl"))
+  .flatMap((f) => readFileSync(RES + f, "utf8").split("\n").filter(Boolean).map((l) => JSON.parse(l) as UtilRow))
+  .filter((r) => r.asset === MAINNET.usdc)
+  .sort((a, b) => a.ledger - b.ledger);
+const secondsAbove = (bps: number) => {
+  let s = 0;
+  for (let i = 0; i + 1 < series.length; i++) {
+    if (series[i].util_bps >= bps) s += (Date.parse(series[i + 1].at.replace(" ", "T") + "Z") - Date.parse(series[i].at.replace(" ", "T") + "Z")) / 1000;
+  }
+  return s;
+};
+const peak = series.reduce((m, r) => (r.util_bps > m.util_bps ? r : m), series[0] ?? { ledger: 0, at: "", asset: "", util_bps: 0 });
+const windowSeconds = series.length > 1 ? (Date.parse(series.at(-1)!.at.replace(" ", "T") + "Z") - Date.parse(series[0].at.replace(" ", "T") + "Z")) / 1000 : 0;
 console.log(`${metas.length} days scanned, ${addresses.length} addresses`);
 
 // ---------------------------------------------------------------- current state
@@ -143,6 +165,15 @@ const summary = {
   rest_usdc: exceeds ? rest.reduce((s, d) => s + d.usdc, 0) : null,
   under_1k: depositors.filter((d) => d.usdc < 1_000).length,
   under_10k: depositors.filter((d) => d.usdc < 10_000).length,
+  util_changes: series.length,
+  util_window_hours: Math.round(windowSeconds / 360) / 10,
+  util_hours_at_or_above_85: Math.round(secondsAbove(8500) / 360) / 10,
+  util_hours_at_or_above_90: Math.round(secondsAbove(9000) / 360) / 10,
+  util_hours_at_or_above_95: Math.round(secondsAbove(9500) / 360) / 10,
+  util_hours_at_or_above_99: Math.round(secondsAbove(9900) / 360) / 10,
+  util_peak_bps: peak.util_bps,
+  util_peak_at: peak.at,
+  util_peak_ledger: peak.ledger,
 };
 writeFileSync(RES + "summary.json", JSON.stringify(summary, null, 1) + "\n");
 writeFileSync(
@@ -173,6 +204,11 @@ const L = [
     ? `| **largest depositors whose USDC exceeds the free cash** | **${k}**; the other ${rest.length.toLocaleString("en-US")} hold ${fmt(summary.rest_usdc!)} |`
     : `| largest depositors whose USDC exceeds the free cash | none: all found depositors together hold less than the free cash |`,
   `| depositors under $1,000 / under $10,000 | ${summary.under_1k.toLocaleString("en-US")} / ${summary.under_10k.toLocaleString("en-US")} |`,
+  "",
+  `USDC utilization over the window (${summary.util_changes.toLocaleString("en-US")} reserve changes, ${summary.util_window_hours} hours):`,
+  `peak ${(summary.util_peak_bps / 100).toFixed(2)}% at ledger ${summary.util_peak_ledger} (${summary.util_peak_at} UTC);`,
+  `${summary.util_hours_at_or_above_85} hours at or above 85%, ${summary.util_hours_at_or_above_90} at or above 90%,`,
+  `${summary.util_hours_at_or_above_95} at or above 95%, ${summary.util_hours_at_or_above_99} at or above 99%.`,
   "",
   coverage < 90
     ? `Coverage is under 90%: depositors who did not act in the window are missing, so the counts are a lower bound and no claim is made from them until the window is widened.`

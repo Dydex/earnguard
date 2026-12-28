@@ -8,8 +8,14 @@ on:
   workflow_dispatch:
     inputs:
       days:
-        description: "days to scan, ending yesterday (UTC)"
+        description: "days to scan"
         default: "60"
+      last_day:
+        description: "last UTC day to scan, YYYY-MM-DD (empty: yesterday)"
+        default: ""
+      pool:
+        description: "Blend pool contract"
+        default: "CBAKAZUEJBAFA2DCGBRS2WKJT3FNIMJBHTFL76AY7XMAVEINQNNIQWAO"
 jobs:
   dates:
     runs-on: ubuntu-latest
@@ -18,7 +24,8 @@ jobs:
     steps:
       - id: d
         run: |
-          list=$(for i in $(seq 1 "${{ inputs.days }}"); do date -u -d "-$i day" +%F; done | jq -R . | jq -sc .)
+          last="${{ inputs.last_day }}"; [ -n "$last" ] || last=$(date -u -d "-1 day" +%F)
+          list=$(for i in $(seq 0 $(( ${{ inputs.days }} - 1 ))); do date -u -d "$last -$i day" +%F; done | jq -R . | jq -sc .)
           echo "list=$list" >> "$GITHUB_OUTPUT"
   scan:
     needs: dates
@@ -35,14 +42,14 @@ jobs:
         with:
           python-version: "3.12"
       - run: pip install -q -r killtests/refused-withdrawals/requirements.txt
-      - run: python -I analysis/exposure/scan.py ${{ matrix.date }} CBAKAZUEJBAFA2DCGBRS2WKJT3FNIMJBHTFL76AY7XMAVEINQNNIQWAO 48
+      - run: python -I analysis/exposure/scan.py ${{ matrix.date }} ${{ inputs.pool }} 48
       - uses: actions/upload-artifact@v4
         with:
           name: exposure-${{ matrix.date }}
           path: analysis/exposure/results/
   merge:
     needs: scan
-    if: always()
+    if: ${{ !cancelled() }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -57,6 +64,8 @@ jobs:
           path: analysis/exposure/results/
           merge-multiple: true
       - run: node analysis/exposure/merge.ts
+        # merge.ts reads current positions of the Fixed v2.1 pool only; other pools are history-only runs.
+        if: inputs.pool == 'CBAKAZUEJBAFA2DCGBRS2WKJT3FNIMJBHTFL76AY7XMAVEINQNNIQWAO'
       - uses: actions/upload-artifact@v4
         with:
           name: exposure-result
