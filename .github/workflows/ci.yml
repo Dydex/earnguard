@@ -1,0 +1,30 @@
+name: ci
+on:
+  push:
+  pull_request:
+jobs:
+  contracts:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      # rust-toolchain.toml pins the compiler, the wasm target and clippy.
+      - run: rustup show active-toolchain
+      - uses: Swatinem/rust-cache@v2
+      - run: cargo clippy --all-targets -- -D warnings
+      - run: cargo test
+      - name: rebuilt guard wasm matches artifacts/
+        run: |
+          cargo build --target wasm32v1-none --release -p earn-guard
+          sha256sum target/wasm32v1-none/release/earn_guard.wasm artifacts/earn_guard.wasm
+          cmp target/wasm32v1-none/release/earn_guard.wasm artifacts/earn_guard.wasm
+  app:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm run vercel-build
