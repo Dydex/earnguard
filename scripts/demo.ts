@@ -8,14 +8,15 @@
 //   Alice and Bob each deposit 50 USDCx the way Varial Earn does
 //   (SupplyCollateral). Alice arms a guard: "get me out at 90% utilization"
 //   and signs one exit order. Bob does nothing. A borrower drains the pool.
-//   The keeper submits Alice's order the moment the pool crosses 90%; Bob's
-//   withdrawal is then refused by Blend because there is no cash left.
+//   The keeper submits Alice's order the moment the pool crosses 90%. Bob
+//   signs a withdrawal at the same moment; it lands after Alice's exit and
+//   is refused on chain by Blend (1207) because the free cash is gone.
 //
 // Everything uses fresh friendbot accounts; nothing secret is needed.
 
 import { mkdirSync, writeFileSync } from "node:fs";
 import { Keypair } from "@stellar/stellar-sdk";
-import { TESTNET, balance, fund, invoke, read, send, server, call, TxFailed, tx } from "./lib/net.ts";
+import { TESTNET, balance, fund, invoke, read, send, server, call, prepare, submitRecorded, TxFailed, tx } from "./lib/net.ts";
 import { createUsers, deployStack, usd, type Stack } from "./lib/stack.ts";
 import { WITHDRAW_ALL, signExitOrder } from "../keeper/order.ts";
 import { explain, tryOrder } from "../keeper/keeper.ts";
@@ -27,6 +28,8 @@ const step = (s: string) => console.log(`\n\x1b[1m${s}\x1b[0m`);
 const link = (h: string) => `  ${tx(h)}`;
 
 const evidence: Record<string, string> = {};
+// Numbers the README quotes, recorded by this run (npm run evidence reads them).
+const measured: Record<string, string | number> = {};
 
 async function reading(stack: Stack) {
   return read<{ util_bps: number; q4w_bps: number; status: number }>(
@@ -79,6 +82,7 @@ step("4. Alice arms Earn Guard: exit at 90% utilization, 30% backstop queue, or 
 const policy = { asset: usdc, max_util_bps: 9000, max_q4w_bps: 3000, exit_on_ice: true };
 const armed = await invoke(alice, stack.guard, "arm", { user: alice.publicKey(), pool: stack.pool.id, policy });
 evidence.arm_alice = armed.hash;
+measured.arm_fee_xlm = fee(armed.feeCharged);
 console.log(`  armed, fee ${fee(armed.feeCharged)} XLM`);
 console.log(link(evidence.arm_alice));
 
@@ -127,6 +131,14 @@ evidence.borrow_920 = (
   await invoke(borrower, stack.pool, "submit", submitReq(borrower.publicKey(), usdc, usd(70), REQ.borrow))
 ).hash;
 await showPool(stack);
+measured.util_bps_when_keeper_acts = (await reading(stack)).util_bps;
+// Bob reacts at the same moment: 80 USDCx is still free, so his withdrawal
+// simulates fine and he signs it. The keeper's exit for Alice lands first.
+const bobWithdraw = await prepare(
+  bob,
+  call(stack.pool, "submit", submitReq(bob.publicKey(), usdc, WITHDRAW_ALL, REQ.withdrawCollateral)),
+);
+console.log("  Bob notices too and signs a full withdrawal (it simulates fine: 80 USDCx is still free).");
 const before = await balance(usdc, alice.publicKey(), keeper.publicKey());
 r = await tryOrder(keeper, order);
 if (r.status !== "exited") {
@@ -135,20 +147,40 @@ if (r.status !== "exited") {
 }
 evidence.keeper_exit_alice = r.hash;
 const after = await balance(usdc, alice.publicKey(), keeper.publicKey());
+measured.exit_fee_xlm = fee(r.feeCharged);
+measured.alice_usdc_before_exit = fmt(before);
+measured.alice_usdc_after_exit = fmt(after);
 console.log(`  keeper: ${r.reason} tripped -> submitted Alice's order`);
 console.log(`  Alice's wallet: ${fmt(before)} -> ${fmt(after)} USDCx (keeper paid the ${fee(r.feeCharged)} XLM fee)`);
 console.log(link(r.hash));
 await showPool(stack);
 
-step("7. Bob, unguarded, tries to withdraw his 50 USDCx");
-try {
-  await send(bob, call(stack.pool, "submit", submitReq(bob.publicKey(), usdc, WITHDRAW_ALL, REQ.withdrawCollateral)));
-  console.log("  unexpected: Bob got out");
-} catch (e) {
-  const why = e instanceof TxFailed ? explain(e.message) : String(e);
-  console.log(`  refused: ${why}`);
+step("7. Bob's withdrawal reaches the chain after Alice's exit");
+{
+  const rec = await submitRecorded(bobWithdraw);
+  evidence.bob_withdraw_refused = rec.hash;
+  if (rec.successful) {
+    console.log("  unexpected: Bob got out");
+    process.exit(1);
+  }
+  // The code comes from the failed transaction's diagnostic events; if the
+  // RPC does not return them, re-running Bob's call now gives the same error.
+  let code = rec.contractError;
+  if (code === undefined) {
+    await send(bob, call(stack.pool, "submit", submitReq(bob.publicKey(), usdc, WITHDRAW_ALL, REQ.withdrawCollateral))).catch(
+      (e) => {
+        const m = String(e instanceof TxFailed ? e.message : e).match(/Error\(Contract, #(\d+)\)/);
+        if (m) code = Number(m[1]);
+      },
+    );
+  }
+  console.log(`  refused on chain: ${code === 1207 ? "Blend InvalidUtilRate (1207): not enough free liquidity" : `contract error ${code}`}`);
+  console.log(link(rec.hash));
   const bobBal = await balance(usdc, bob.publicKey(), keeper.publicKey());
   console.log(`  Bob's wallet: ${fmt(bobBal)} USDCx. His 50 stays in the pool until borrowers repay or the rate rises enough to pull in deposits.`);
+  measured.bob_refusal_code = code ?? "unknown";
+  measured.bob_usdc_after_refusal = fmt(bobBal);
+  if (code !== 1207) process.exit(1);
 }
 
 step("8. The used order is dead, even if Alice arms again");
@@ -166,6 +198,7 @@ const record = {
     borrower: borrower.publicKey(),
     keeper: keeper.publicKey(),
     txs: evidence,
+    measured,
   },
 };
 writeFileSync(new URL("testnet-demo.json", outDir), JSON.stringify(record, null, 2) + "\n");
