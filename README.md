@@ -30,7 +30,7 @@ has no outside users yet, and no review round has been run.
 | To check | Do this |
 |---|---|
 | You want to see it first | demo video: planned, not recorded yet. Until then, the live app below shows the same flow in about two minutes. |
-| It's deployed | guard [`CCQLHSS5…AHDN`](https://stellar.expert/explorer/testnet/contract/CCQLHSS5P3SL457YU6PO77TAFYKYARBDHM6OJS7REPVY5K3MBIAPAHDN) (live app) and [`CA3CZJX4…56CO`](https://stellar.expert/explorer/testnet/contract/CA3CZJX4OSTTDB2LY6WNM2TZLBH5XTH4C2PPIKTOOANAYHSPGMTU56CO) (recorded run). Guard wasm sha256 `3f2b00cf89c9cb93…`; `npm run build:contracts` rebuilds it and CI compares the bytes. |
+| It's deployed | guard [`CCQLHSS5…AHDN`](https://stellar.expert/explorer/testnet/contract/CCQLHSS5P3SL457YU6PO77TAFYKYARBDHM6OJS7REPVY5K3MBIAPAHDN) (live app) and [`CA3CZJX4…56CO`](https://stellar.expert/explorer/testnet/contract/CA3CZJX4OSTTDB2LY6WNM2TZLBH5XTH4C2PPIKTOOANAYHSPGMTU56CO) (recorded run), both running `artifacts/earn_guard.wasm` (sha256 `3f2b00cf89c9cb93…`, compared against testnet: playground ✓, demo ✓). `npm run build:contracts` rebuilds it; CI compares the rebuilt bytes. |
 | The mechanism fires | keeper exit [`a30ee157…c9ee`](https://stellar.expert/explorer/testnet/tx/a30ee1576613bd36bb073f81a620f5c037467c97b90dcf08b27abb912913c9ee) and the twin's refusal [`5212476f…42c6`](https://stellar.expert/explorer/testnet/tx/5212476f8c73221f29a65da6f1c0ab0bf59927bf2681bc4b2ba3ff93f7dd42c6) |
 | Try it yourself | open https://earnguard.vercel.app, click *Use a burner key*, run the five steps, then press **92%**: the keeper log shows your USDCx coming back |
 | Tests pass | `cargo test` (17 tests) |
@@ -48,7 +48,7 @@ has no outside users yet, and no review round has been run.
 - **Tests:** 17 passing, 0 failing (`cargo test`; 16 on the guard, run against Blend's real v2 wasm)
 - **Security:** no review round, no paid audit ([docs/security-reviews.md](docs/security-reviews.md))
 - **Partners:** Blend (protocol the guard acts on) and Varial Earn (the pool it targets) are named, not partners. No partner integrations.
-- **Built:** all code written from 2026-12-24 (first commit `08f9441`), inside the window; 33 commits on 2026-12-24, 2026-12-27, 2026-12-28
+- **Built:** all code written from 2026-12-24 (first commit `08f9441`), inside the window; 36 commits on 2026-12-24, 2026-12-27, 2026-12-28
 - **Toolchain:** Rust 1.100.1 (rust-toolchain.toml), soroban-sdk 25, Node ≥ 22.18, @stellar/stellar-sdk 17
 <!-- facts:end -->
 
@@ -98,7 +98,7 @@ waits for borrowers to repay.
 
 <!-- facts:begin mainnet -->
 The live mainnet pool that Varial Earn deposits into, read at mainnet ledger
-[66232261](https://stellar.expert/explorer/public/ledger/66232261) on 2026-12-28 10:13 UTC
+[66232502](https://stellar.expert/explorer/public/ledger/66232502) on 2026-12-28 10:34 UTC
 (`npm run evidence` regenerates this table; `npm run snapshot` prints the same reads):
 
 | [Fixed v2.1](https://stellar.expert/explorer/public/contract/CBAKAZUEJBAFA2DCGBRS2WKJT3FNIMJBHTFL76AY7XMAVEINQNNIQWAO) USDC reserve | value |
