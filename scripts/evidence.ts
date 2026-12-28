@@ -23,7 +23,7 @@ import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { rpc } from "@stellar/stellar-sdk";
 import { MAINNET, mainnetSnapshot } from "./lib/mainnet.ts";
-import { maxEntryTtl } from "./lib/net.ts";
+import { maxEntryTtl, server as testnetRpc } from "./lib/net.ts";
 
 const root = (p: string) => fileURLToPath(new URL(`../${p}`, import.meta.url));
 const FACTS = root("facts.json");
@@ -156,6 +156,15 @@ put("playground.url", LIVE_URL, LIVE_URL);
 put("playground.guard", pg.contracts.guard, `${TESTNET_EXPLORER}/contract/${pg.contracts.guard}`);
 put("playground.pool", pg.contracts.pool, `${TESTNET_EXPLORER}/contract/${pg.contracts.pool}`);
 
+// The deployed guards run the repo's artifact: compare the bytes testnet serves.
+if (!offline) {
+  const guardSha = String(get("wasm.guard.sha256"));
+  for (const [label, id] of [["demo", run.contracts.guard], ["playground", pg.contracts.guard]] as [string, string][]) {
+    const live = sha256(await retry(`testnet wasm ${label} guard`, () => testnetRpc.getContractWasmByContractId(id)));
+    put(`wasm.guard.${label}_matches_repo`, live === guardSha, `sha256 of the code testnet contract ${id} runs (RPC getContractWasmByContractId) vs wasm.guard.sha256`);
+  }
+}
+
 // ---------------------------------------------------------------- kill test
 
 const ktPath = root("killtests/refused-withdrawals/results/summary.json");
@@ -212,7 +221,7 @@ const blocks: Record<string, () => string> = {
       `| To check | Do this |`,
       `|---|---|`,
       `| You want to see it first | demo video: planned, not recorded yet. Until then, the live app below shows the same flow in about two minutes. |`,
-      `| It's deployed | guard ${contractLink("playground.guard")} (live app) and ${contractLink("demo.guard")} (recorded run). Guard wasm sha256 \`${String(get("wasm.guard.sha256")).slice(0, 16)}…\`; \`npm run build:contracts\` rebuilds it and CI compares the bytes. |`,
+      `| It's deployed | guard ${contractLink("playground.guard")} (live app) and ${contractLink("demo.guard")} (recorded run), both running \`artifacts/earn_guard.wasm\` (sha256 \`${String(get("wasm.guard.sha256")).slice(0, 16)}…\`, compared against testnet: ${["playground", "demo"].map((l) => `${l} ${get(`wasm.guard.${l}_matches_repo`) ? "✓" : "✗"}`).join(", ")}). \`npm run build:contracts\` rebuilds it; CI compares the rebuilt bytes. |`,
       `| The mechanism fires | keeper exit ${txLink("demo.tx.keeper_exit_alice")} and the twin's refusal ${txLink("demo.tx.bob_withdraw_refused")} |`,
       `| Try it yourself | open ${get("playground.url")}, click *Use a burner key*, run the five steps, then press **92%**: the keeper log shows your USDCx coming back |`,
       `| Tests pass | \`cargo test\` (${get("tests.passed")} tests) |`,
