@@ -13,6 +13,9 @@ They then sign one exit order. When a condition is met, any keeper can
 submit the order and the money goes back to the depositor's own wallet.
 Nobody else can move it, change it or send it anywhere else.
 
+Try it in the browser: **https://earnguard.vercel.app** (testnet). Or run
+the whole scenario from a terminal:
+
 ```
 npm install && npm run demo      # full scenario on Stellar testnet, ~3 minutes
 ```
@@ -120,6 +123,9 @@ demo price feed and Earn Guard. Then:
 6. Alice re-arms. Her old order is still dead because its nonce is spent.
 
 ### Playground (web UI)
+
+Live on testnet: **https://earnguard.vercel.app** (no install, burner key or
+Freighter). To run it yourself:
 
 ```sh
 npm run app           # http://localhost:8787
