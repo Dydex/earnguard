@@ -66,8 +66,21 @@ async function api(req: IncomingMessage, res: ServerResponse) {
   }
 }
 
-// A step that throws (RPC trouble) is delivered again 10 s later.
-const keeper = () =>
-  jobs().handleNodeCallback<Job>((job) => getApp().work(job), { visibilityTimeoutSeconds: 120, retry: () => ({ afterSeconds: 10 }) });
+// A step that throws (RPC trouble) is delivered again 10 s later. The queue
+// SDK's own Node handler needs req.body and res.status helpers, which a
+// Build Output function does not get, so its web handler is used instead.
+function keeper() {
+  const handle = jobs().handleCallback<Job>((job) => getApp().work(job), { visibilityTimeoutSeconds: 120, retry: () => ({ afterSeconds: 10 }) });
+  return async (req: IncomingMessage, res: ServerResponse) => {
+    const chunks: Buffer[] = [];
+    for await (const c of req) chunks.push(c as Buffer);
+    const headers = new Headers();
+    for (const [k, v] of Object.entries(req.headers)) if (v !== undefined) headers.set(k, String(v));
+    const body = req.method === "POST" ? Buffer.concat(chunks) : undefined;
+    const r = await handle(new Request("https://queue.internal/keeper", { method: req.method, headers, body }));
+    res.writeHead(r.status, { "content-type": "application/json" });
+    res.end(await r.text());
+  };
+}
 
 export default process.env.EG_ENTRY === "keeper" ? keeper() : api;
