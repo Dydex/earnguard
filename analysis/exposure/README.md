@@ -34,6 +34,14 @@ the full scan downloads on runners rather than on a laptop.
 - K: the smallest number of the largest depositors whose USDC exceeds the free
   cash today, and what the remaining depositors hold
 - how many depositors hold under $1,000 and under $10,000
+- added before the first complete run (same day): the USDC reserve's
+  utilization over the window, from every `ResData` change. Hours at or above
+  85, 90, 95 and 99%, and the peak. This says whether a 90% guard would have
+  fired at all in that window, and how often.
+
+The same scanner, pointed at the YieldBlox pool for 21–23 February 2026, gives
+that pool's reserves ledger by ledger through the drain: how long they took
+to go from 90% to 100% utilization, which is the time a guard had to act.
 
 ## What each result changes
 
