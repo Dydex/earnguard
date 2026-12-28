@@ -60,21 +60,41 @@ interface UtilRow {
   at: string;
   asset: string;
   util_bps: number;
+  b_supply: number;
+  b_rate: number;
 }
 const series: UtilRow[] = readdirSync(RES)
   .filter((f) => f.endsWith(".util.jsonl"))
   .flatMap((f) => readFileSync(RES + f, "utf8").split("\n").filter(Boolean).map((l) => JSON.parse(l) as UtilRow))
   .filter((r) => r.asset === MAINNET.usdc)
   .sort((a, b) => a.ledger - b.ledger);
-const secondsAbove = (bps: number) => {
+// scan.py writes "2026-11-02 12:40:19+00:00"; older rows had no offset.
+const ts = (at: string) => Date.parse(/[+-]\d\d:\d\d$|Z$/.test(at) ? at.replace(" ", "T") : at.replace(" ", "T") + "Z");
+const suppliedOf = (r: UtilRow) => (Number(r.b_supply) * Number(r.b_rate)) / 1e12 / 1e7;
+const secondsAbove = (bps: number, from = 0) => {
   let s = 0;
-  for (let i = 0; i + 1 < series.length; i++) {
-    if (series[i].util_bps >= bps) s += (Date.parse(series[i + 1].at.replace(" ", "T") + "Z") - Date.parse(series[i].at.replace(" ", "T") + "Z")) / 1000;
-  }
+  for (let i = from; i + 1 < series.length; i++) if (series[i].util_bps >= bps) s += (ts(series[i + 1].at) - ts(series[i].at)) / 1000;
   return s;
 };
-const peak = series.reduce((m, r) => (r.util_bps > m.util_bps ? r : m), series[0] ?? { ledger: 0, at: "", asset: "", util_bps: 0 });
-const windowSeconds = series.length > 1 ? (Date.parse(series.at(-1)!.at.replace(" ", "T") + "Z") - Date.parse(series[0].at.replace(" ", "T") + "Z")) / 1000 : 0;
+const span = (from = 0) => (series.length > from + 1 ? (ts(series.at(-1)!.at) - ts(series[from].at)) / 1000 : 0);
+const peakFrom = (from = 0) => series.slice(from).reduce((m, r) => (r.util_bps > m.util_bps ? r : m), series[from]);
+const peak = peakFrom(0);
+const windowSeconds = span(0);
+// The reserve was small (under $1M) for most of the window; utilization of a
+// $50k reserve and of a $27M one say different things, so the large period
+// is reported on its own.
+const LARGE = 1_000_000;
+const largeFrom = series.findIndex((r) => suppliedOf(r) >= LARGE);
+const largePeak = largeFrom >= 0 ? peakFrom(largeFrom) : null;
+const smallDays99 = [...new Set(series.slice(0, largeFrom < 0 ? series.length : largeFrom).filter((r) => r.util_bps >= 9900).map((r) => r.at.slice(0, 10)))];
+const smallMaxSupplied = Math.max(0, ...series.slice(0, largeFrom < 0 ? series.length : largeFrom).map(suppliedOf));
+// Hourly digest, small enough to commit and chart.
+const hourly = new Map<string, { max: number; min: number; supplied: number }>();
+for (const r of series) {
+  const h = new Date(ts(r.at)).toISOString().slice(0, 13);
+  const v = hourly.get(h) ?? { max: 0, min: 10_000, supplied: 0 };
+  hourly.set(h, { max: Math.max(v.max, r.util_bps), min: Math.min(v.min, r.util_bps), supplied: suppliedOf(r) });
+}
 console.log(`${metas.length} days scanned, ${addresses.length} addresses`);
 
 // ---------------------------------------------------------------- current state
@@ -174,12 +194,31 @@ const summary = {
   util_peak_bps: peak.util_bps,
   util_peak_at: peak.at,
   util_peak_ledger: peak.ledger,
+  util_peak_supplied_usdc: Math.round(suppliedOf(peak)),
+  small_max_supplied_usdc: Math.round(smallMaxSupplied),
+  small_days_at_or_above_99: smallDays99.length,
+  large_threshold_usdc: LARGE,
+  large_since_at: largeFrom >= 0 ? series[largeFrom].at : null,
+  large_since_ledger: largeFrom >= 0 ? series[largeFrom].ledger : null,
+  large_hours: largeFrom >= 0 ? Math.round(span(largeFrom) / 360) / 10 : null,
+  large_pct_time_at_or_above_85: largeFrom >= 0 ? Math.round((1000 * secondsAbove(8500, largeFrom)) / span(largeFrom)) / 10 : null,
+  large_hours_at_or_above_90: largeFrom >= 0 ? Math.round(secondsAbove(9000, largeFrom) / 360) / 10 : null,
+  large_hours_at_or_above_95: largeFrom >= 0 ? Math.round(secondsAbove(9500, largeFrom) / 360) / 10 : null,
+  large_peak_bps: largePeak?.util_bps ?? null,
+  large_peak_at: largePeak?.at ?? null,
+  large_peak_ledger: largePeak?.ledger ?? null,
 };
 writeFileSync(RES + "summary.json", JSON.stringify(summary, null, 1) + "\n");
 writeFileSync(
   RES + "depositors.csv",
   "address,usdc,borrowed_usdc,b_tokens,last_seen_ledger\n" +
     depositors.map((d) => `${d.address},${d.usdc.toFixed(2)},${d.borrowedUsdc.toFixed(2)},${d.bTokens},${d.lastSeenLedger}`).join("\n") +
+    "\n",
+);
+writeFileSync(
+  RES + "util-hourly.csv",
+  "hour_utc,max_util_bps,min_util_bps,supplied_usdc_at_end\n" +
+    [...hourly].map(([h, v]) => `${h}:00,${v.max},${v.min},${Math.round(v.supplied)}`).join("\n") +
     "\n",
 );
 
@@ -205,10 +244,18 @@ const L = [
     : `| largest depositors whose USDC exceeds the free cash | none: all found depositors together hold less than the free cash |`,
   `| depositors under $1,000 / under $10,000 | ${summary.under_1k.toLocaleString("en-US")} / ${summary.under_10k.toLocaleString("en-US")} |`,
   "",
-  `USDC utilization over the window (${summary.util_changes.toLocaleString("en-US")} reserve changes, ${summary.util_window_hours} hours):`,
-  `peak ${(summary.util_peak_bps / 100).toFixed(2)}% at ledger ${summary.util_peak_ledger} (${summary.util_peak_at} UTC);`,
-  `${summary.util_hours_at_or_above_85} hours at or above 85%, ${summary.util_hours_at_or_above_90} at or above 90%,`,
-  `${summary.util_hours_at_or_above_95} at or above 95%, ${summary.util_hours_at_or_above_99} at or above 99%.`,
+  `USDC utilization over the window (${summary.util_changes.toLocaleString("en-US")} reserve changes, ${summary.util_window_hours} hours;`,
+  `hourly digest in [results/util-hourly.csv](results/util-hourly.csv)):`,
+  "",
+  summary.large_since_at
+    ? `- **Since the reserve passed ${fmt(LARGE)}** (${summary.large_since_at.slice(0, 16)} UTC, ledger ${summary.large_since_ledger}; ${summary.large_hours} hours): at or above 85% for ` +
+      `**${summary.large_pct_time_at_or_above_85}% of the time**, ${summary.large_hours_at_or_above_90} hours at or above 90%, ${summary.large_hours_at_or_above_95} at or above 95%; ` +
+      `peak ${(summary.large_peak_bps! / 100).toFixed(2)}% (ledger ${summary.large_peak_ledger}, ${summary.large_peak_at!.slice(0, 16)} UTC).`
+    : `- The reserve never passed ${fmt(LARGE)} in the window.`,
+  `- Before that, with at most ${fmt(summary.small_max_supplied_usdc)} supplied, it reached 99% or more on ${summary.small_days_at_or_above_99} days; ` +
+    `the window's peak, ${(summary.util_peak_bps / 100).toFixed(2)}% (ledger ${summary.util_peak_ledger}, ${summary.util_peak_at.slice(0, 16)} UTC), came with ${fmt(summary.util_peak_supplied_usdc)} supplied.`,
+  `- Over the whole window: ${summary.util_hours_at_or_above_85} hours at or above 85%, ${summary.util_hours_at_or_above_90} at or above 90%, ` +
+    `${summary.util_hours_at_or_above_95} at or above 95%, ${summary.util_hours_at_or_above_99} at or above 99%.`,
   "",
   coverage < 90
     ? `Coverage is under 90%: depositors who did not act in the window are missing, so the counts are a lower bound and no claim is made from them until the window is widened.`
