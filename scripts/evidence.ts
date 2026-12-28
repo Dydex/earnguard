@@ -179,6 +179,19 @@ if (existsSync(ktPath)) {
   }
 }
 
+// ---------------------------------------------------------------- mainnet history (analysis/exposure)
+
+const ybPath = root("analysis/exposure/yieldblox/summary.json");
+if (existsSync(ybPath)) {
+  const y = JSON.parse(readFileSync(ybPath, "utf8"));
+  const ybSrc = "analysis/exposure/yieldblox/summary.json (exposure workflow run 52288970448, timeline.py)";
+  for (const k of ["ledgers", "ledgers_missing", "before_util_bps", "cross_at", "cross_ledger", "cross_util_bps", "cross_free", "cross_supplied",
+    "shut_at", "shut_ledger", "minutes_line_to_99", "lowest_free", "lowest_free_at", "lowest_free_ledger", "lowest_free_supplied",
+    "hours_at_or_above_line", "hours_at_or_above_99", "below_99_again_at"]) {
+    put(`yieldblox.${k}`, y[k], ybSrc);
+  }
+}
+
 // ---------------------------------------------------------------- render
 
 const money = (v: Fact["value"]) => `$${(Number(v) / 1e6).toFixed(2)}M`;
@@ -188,6 +201,9 @@ const short = (h: Fact["value"]) => `${String(h).slice(0, 8)}…${String(h).slic
 const txLink = (key: string) => `[\`${short(get(key))}\`](${TESTNET_EXPLORER}/tx/${get(key)})`;
 const contractLink = (key: string, net = TESTNET_EXPLORER) => `[\`${short(get(key))}\`](${net}/contract/${get(key)})`;
 const day = (iso: Fact["value"]) => String(iso).slice(0, 10);
+const usdWhole = (v: Fact["value"]) => `$${Number(v).toLocaleString("en-US", { maximumFractionDigits: 0 })}`;
+const usdM = (v: Fact["value"]) => `$${(Number(v) / 1e6).toFixed(2)}M`;
+const ledgerLink = (key: string) => `[${get(key)}](${PUBLIC_EXPLORER}/ledger/${get(key)})`;
 
 const blocks: Record<string, () => string> = {
   headline: () =>
@@ -197,10 +213,16 @@ const blocks: Record<string, () => string> = {
       `(${txLink("demo.tx.keeper_exit_alice")}), and her unguarded twin's withdrawal, signed at the same`,
       `moment, was refused on chain by Blend with error ${get("demo.bob_refusal_code")} (${txLink("demo.tx.bob_withdraw_refused")}).`,
       `The pool behind Varial Earn holds ${money(get("mainnet.usdc_supplied"))} of USDC at`,
-      `${pct(get("mainnet.util_bps"))} utilization today. We have not shown a depositor refused on mainnet:`,
+      `${pct(get("mainnet.util_bps"))} utilization today.`,
+      ...(has("yieldblox.cross_free")
+        ? [
+            `On mainnet in February, the YieldBlox USDC reserve crossed 90% with ${usdWhole(get("yieldblox.cross_free"))} still free,`,
+            `${get("yieldblox.minutes_line_to_99")} minutes before it was down to ${usdWhole(get("yieldblox.lowest_free"))} behind ${usdM(get("yieldblox.lowest_free_supplied"))} of deposits ([timeline](analysis/exposure/yieldblox/RESULT.md)).`,
+          ]
+        : []),
       has("killtest.verdict")
-        ? `the [kill test](killtests/refused-withdrawals/RESULT.md) over the YieldBlox drain found **${get("killtest.stress.refused_1207")} refusals in ${get("killtest.stress.withdraws")} withdrawals** (criterion: ${get("killtest.verdict")}).`
-        : `the [kill test](killtests/refused-withdrawals/README.md) over the YieldBlox drain has not finished yet.`,
+        ? `No withdrawal was refused on chain in those hours, likely because wallets simulate first: the [kill test](killtests/refused-withdrawals/RESULT.md) found **${get("killtest.stress.refused_1207")} refusals in ${get("killtest.stress.withdraws")} withdrawals**.`
+        : `The [kill test](killtests/refused-withdrawals/README.md) over the YieldBlox drain has not finished yet.`,
     ].join("\n"),
 
   glance: () =>
@@ -283,6 +305,21 @@ const blocks: Record<string, () => string> = {
       ),
       `| Earn Guard ([artifacts/earn_guard.wasm](artifacts/earn_guard.wasm)) | \`${String(get("wasm.guard.sha256")).slice(0, 16)}…\` | not deployed on mainnet | rebuild: \`npm run build:contracts\`; CI compares |`,
     ].join("\n"),
+
+  yieldblox: () =>
+    has("yieldblox.cross_free")
+      ? [
+          `| 22 February 2026 (UTC) | ledger | YieldBlox USDC utilization | free to withdraw |`,
+          `|---|---|---|---|`,
+          `| 00:20:50, attacker's first borrow | [61340371](${PUBLIC_EXPLORER}/ledger/61340371) | ${pct(get("yieldblox.before_util_bps"), 2)} | |`,
+          `| **${String(get("yieldblox.cross_at")).slice(11)}, a 90% guard would fire** | ${ledgerLink("yieldblox.cross_ledger")} | ${pct(get("yieldblox.cross_util_bps"), 2)} | **${usdWhole(get("yieldblox.cross_free"))}** |`,
+          `| ${String(get("yieldblox.shut_at")).slice(11)}, the door shuts | ${ledgerLink("yieldblox.shut_ledger")} | 99%+ | ${usdWhole(get("yieldblox.lowest_free"))} at the lowest, behind ${usdM(get("yieldblox.lowest_free_supplied"))} of deposits |`,
+          ``,
+          `Read from every change of the reserve's \`ResData\` entry over ${Number(get("yieldblox.ledgers")).toLocaleString("en-US")} ledgers (${get("yieldblox.ledgers_missing")} missing), the same numbers the guard reads.`,
+          `It stayed at 99% or more for ${get("yieldblox.hours_at_or_above_99")} hours. A 90% guard had **${get("yieldblox.minutes_line_to_99")} minutes**; the cash free at its line was far less than`,
+          `the deposits, so it gets the first depositors out, not all of them ([full timeline](analysis/exposure/yieldblox/RESULT.md)).`,
+        ].join("\n")
+      : "The YieldBlox timeline has not been generated yet.",
 
   killtest: () =>
     has("killtest.verdict")

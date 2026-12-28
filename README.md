@@ -17,8 +17,10 @@ On testnet, running Blend's mainnet contract bytes, a guarded depositor got
 ([`a30ee157…c9ee`](https://stellar.expert/explorer/testnet/tx/a30ee1576613bd36bb073f81a620f5c037467c97b90dcf08b27abb912913c9ee)), and her unguarded twin's withdrawal, signed at the same
 moment, was refused on chain by Blend with error 1207 ([`5212476f…42c6`](https://stellar.expert/explorer/testnet/tx/5212476f8c73221f29a65da6f1c0ab0bf59927bf2681bc4b2ba3ff93f7dd42c6)).
 The pool behind Varial Earn holds $27.71M of USDC at
-85.9% utilization today. We have not shown a depositor refused on mainnet:
-the [kill test](killtests/refused-withdrawals/RESULT.md) over the YieldBlox drain found **0 refusals in 223 withdrawals** (criterion: FAIL).
+85.9% utilization today.
+On mainnet in February, the YieldBlox USDC reserve crossed 90% with $456,300 still free,
+79 minutes before it was down to $22 behind $7.02M of deposits ([timeline](analysis/exposure/yieldblox/RESULT.md)).
+No withdrawal was refused on chain in those hours, likely because wallets simulate first: the [kill test](killtests/refused-withdrawals/RESULT.md) found **0 refusals in 223 withdrawals**.
 <!-- facts:end -->
 
 Status, 2026-12-28: testnet only. The guard is not deployed on mainnet, it
@@ -48,7 +50,7 @@ has no outside users yet, and no review round has been run.
 - **Tests:** 17 passing, 0 failing (`cargo test`; 16 on the guard, run against Blend's real v2 wasm)
 - **Security:** no review round, no paid audit ([docs/security-reviews.md](docs/security-reviews.md))
 - **Partners:** Blend (protocol the guard acts on) and Varial Earn (the pool it targets) are named, not partners. No partner integrations.
-- **Built:** all code written from 2026-12-24 (first commit `08f9441`), inside the window; 41 commits on 2026-12-24, 2026-12-27, 2026-12-28
+- **Built:** all code written from 2026-12-24 (first commit `08f9441`), inside the window; 53 commits on 2026-12-24, 2026-12-27, 2026-12-28
 - **Toolchain:** Rust 1.100.1 (rust-toolchain.toml), soroban-sdk 25, Node ≥ 22.18, @stellar/stellar-sdk 17
 <!-- facts:end -->
 
@@ -79,9 +81,23 @@ The clearest liquidity shock we know of on Blend v2 is the YieldBlox drain
 of 22 February 2026, when one account borrowed against a bad price (first
 borrow:
 [`01c2ba75…7b8b`](https://stellar.expert/explorer/public/tx/01c2ba7553c2e22d64adca8849a30f296c76fcd91f49a2eca383113d7d307b8b)).
-We scanned the ledgers after it, and the same hours a week
-earlier as a control, for withdrawals Blend refused. The criterion was
-committed before the run.
+We replayed that pool's USDC reserve ledger by ledger against a guard's rule:
+
+<!-- facts:begin yieldblox -->
+| 22 February 2026 (UTC) | ledger | YieldBlox USDC utilization | free to withdraw |
+|---|---|---|---|
+| 00:20:50, attacker's first borrow | [61340371](https://stellar.expert/explorer/public/ledger/61340371) | 80.54% | |
+| **00:22:09, a 90% guard would fire** | [61340384](https://stellar.expert/explorer/public/ledger/61340384) | 93.90% | **$456,300** |
+| 01:41:07, the door shuts | [61341200](https://stellar.expert/explorer/public/ledger/61341200) | 99%+ | $22 at the lowest, behind $7.02M of deposits |
+
+Read from every change of the reserve's `ResData` entry over 44,844 ledgers (0 missing), the same numbers the guard reads.
+It stayed at 99% or more for 0.7 hours. A 90% guard had **79 minutes**; the cash free at its line was far less than
+the deposits, so it gets the first depositors out, not all of them ([full timeline](analysis/exposure/yieldblox/RESULT.md)).
+<!-- facts:end -->
+
+We also scanned the hours after it, and the same hours a week earlier as a
+control, for withdrawals Blend refused on chain. The criterion was committed
+before the run.
 
 <!-- facts:begin killtest -->
 | window | ledgers scanned | Blend withdraw calls | failed on chain | refused with 1207 |
