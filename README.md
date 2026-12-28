@@ -50,7 +50,7 @@ has no outside users yet, and no review round has been run.
 - **Tests:** 17 passing, 0 failing (`cargo test`; 16 on the guard, run against Blend's real v2 wasm)
 - **Security:** no review round, no paid audit ([docs/security-reviews.md](docs/security-reviews.md))
 - **Partners:** Blend (protocol the guard acts on) and Varial Earn (the pool it targets) are named, not partners. No partner integrations.
-- **Built:** all code written from 2026-12-24 (first commit `08f9441`), inside the window; 65 commits on 2026-12-24, 2026-12-27, 2026-12-28
+- **Built:** all code written from 2026-12-24 (first commit `08f9441`), inside the window; 68 commits on 2026-12-24, 2026-12-27, 2026-12-28
 - **Toolchain:** Rust 1.100.1 (rust-toolchain.toml), soroban-sdk 25, Node ≥ 22.18, @stellar/stellar-sdk 17
 <!-- facts:end -->
 
@@ -168,7 +168,7 @@ Who is behind the free cash, read from every `Positions` change in the pool over
 | utilization since the reserve passed $1M (2026-12-11, 403.1 hours) | at or above 85% for **95.6% of the time**; 1.5 hours at or above 90%; peak 90.10% (the borrow cap is 90%) |
 | before that, with at most $361,709 supplied | 99% or more on 6 days; peak 100.00% with $41,884 supplied |
 
-So one depositor holds more than all the free cash. If it leaves first, the other 62, 38 of them with under $1,000, wait for borrowers to repay. And since the money arrived, a 90% line is crossed only when depositors leave: borrowing stops at the cap.
+So one depositor holds more than all the free cash. If it leaves first, the other 62, 38 of them with under $1,000, wait for borrowers to repay. Borrowers cannot take the reserve past its 90% cap, so above 90% it is depositors leaving (or, slowly, accrued interest) that moves it.
 
 [Method, every address and amount](analysis/exposure/RESULT.md).
 <!-- facts:end -->

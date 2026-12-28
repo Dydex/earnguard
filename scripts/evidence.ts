@@ -392,7 +392,7 @@ const blocks: Record<string, () => string> = {
       k === null
         ? `Free cash covers every depositor found.`
         : `So ${k === 1 ? "one depositor holds" : `${k} depositors hold`} more than all the free cash. If ${k === 1 ? "it leaves" : "they leave"} first, the other ${n("exposure.rest_depositors")}, ` +
-          `${n("exposure.under_1k")} of them with under $1,000, wait for borrowers to repay. And since the money arrived, a 90% line is crossed only when depositors leave: borrowing stops at the cap.`,
+          `${n("exposure.under_1k")} of them with under $1,000, wait for borrowers to repay. Borrowers cannot take the reserve past its 90% cap, so above 90% it is depositors leaving (or, slowly, accrued interest) that moves it.`,
       ``,
       `[Method, every address and amount](analysis/exposure/RESULT.md).`,
     ].join("\n");
