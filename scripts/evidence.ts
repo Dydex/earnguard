@@ -1,4 +1,4 @@
-// Regenerate facts.json and the README's evidence blocks.
+// Regenerate facts.json and the evidence blocks in README.md and docs/evidence.md.
 //
 //   npm run evidence                # everything, including cargo test (~1 min warm)
 //   npm run evidence -- --no-tests  # keep the last recorded test count
@@ -14,9 +14,10 @@
 //   playground.* deployments/playground.json and the live URL
 //   attacks.*    analysis/attacks.json (npm run attack -- --save)
 //   killtest.*   killtests/refused-withdrawals/results/summary.json
+//   fees.*       analysis/fees.json (node scripts/fees.ts)
 //
-// README blocks between <!-- facts:begin NAME --> and <!-- facts:end --> are
-// rewritten from facts.json. Text outside the markers is never touched.
+// Blocks between <!-- facts:begin NAME --> and <!-- facts:end --> are rewritten
+// from facts.json. Links inside them are written relative to the repo root. Text outside the markers is never touched.
 
 import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
@@ -28,7 +29,7 @@ import { maxEntryTtl, server as testnetRpc } from "./lib/net.ts";
 
 const root = (p: string) => fileURLToPath(new URL(`../${p}`, import.meta.url));
 const FACTS = root("facts.json");
-const README = root("README.md");
+const DOCS = ["README.md", "docs/evidence.md"];
 const args = process.argv.slice(2);
 const GENERATED_BY = `npm run evidence${args.length ? ` -- ${args.join(" ")}` : ""}`;
 const LIVE_URL = "https://earnguard.vercel.app";
@@ -175,6 +176,17 @@ for (const [k, v] of [["total", atk.attacks], ["refused", atk.refused], ["contro
   put(`attacks.${k}`, v, "analysis/attacks.json (npm run attack -- --save: simulations against the live testnet guard)");
 }
 
+// ---------------------------------------------------------------- fees
+
+const fees = JSON.parse(readFileSync(root("analysis/fees.json"), "utf8"));
+const feeSrc = "analysis/fees.json (node scripts/fees.ts: fee and rent from each transaction's meta)";
+put("fees.first_arm_xlm", fees.first_arm.fee_xlm, feeSrc);
+put("fees.first_arm_rent_xlm", fees.first_arm.rent_xlm, feeSrc);
+put("fees.second_arm_xlm", fees.second_arm.fee_xlm, feeSrc);
+put("fees.live_arm_count", fees.live_arm.count, feeSrc);
+put("fees.live_arm_median_xlm", fees.live_arm.median_xlm, feeSrc);
+put("fees.live_exit_median_xlm", fees.live_exit.median_xlm, feeSrc);
+
 // ---------------------------------------------------------------- kill test
 
 const ktPath = root("killtests/refused-withdrawals/results/summary.json");
@@ -247,50 +259,37 @@ const ledgerLink = (key: string) => `[${get(key)}](${PUBLIC_EXPLORER}/ledger/${g
 const blocks: Record<string, () => string> = {
   headline: () =>
     [
-      `- **It works, on testnet:** a guarded depositor got ${get("demo.alice_usdc_after_exit")} USDCx back when the pool crossed her 90% line (${txLink("demo.tx.keeper_exit_alice")}). An unguarded depositor who signed a withdrawal at the same moment was refused by Blend, error ${get("demo.bob_refusal_code")} (${txLink("demo.tx.bob_withdraw_refused")}). The pool runs Blend's mainnet contract code.`,
-      ...(has("fork.exit_util_bps")
-        ? [
-            `- **It works on mainnet's real state:** in a local replay, the guard took a real depositor's position out at ${pct(get("fork.exit_util_bps"), 2)}, and Blend refused a same-size depositor without one ([fork test](contracts/earn-guard/tests/mainnet_fork.rs)).`,
-          ]
-        : []),
-      `- **Why it matters:** the pool behind Varial Earn holds ${money(get("mainnet.usdc_supplied"))} of USDC, ${pct(get("mainnet.util_bps"))} of it lent out.${
-        has("exposure.k_largest_exceed_free") && get("exposure.k_largest_exceed_free") === 1
+      `- **The night it is for:** on 22 February 2026, YieldBlox's USDC reserve on mainnet passed 90% lent out with ${usdWhole(get("yieldblox.cross_free"))} still free. A 90% guard had **${get("yieldblox.minutes_line_to_99")} minutes** before the reserve passed 99%; it bottomed out at $${get("yieldblox.lowest_free")} behind ${usdM(get("yieldblox.lowest_free_supplied"))} of deposits. That is enough for the first people out, not for everyone, and the cash came back later that night ([ledger by ledger](analysis/exposure/yieldblox/RESULT.md)).`,
+      `- **It works, on testnet:** a guarded depositor got ${get("demo.alice_usdc_after_exit")} USDCx back when the pool crossed her line (${txLink("demo.tx.keeper_exit_alice")}). An unguarded one who signed at the same moment was refused by Blend, error ${get("demo.bob_refusal_code")} (${txLink("demo.tx.bob_withdraw_refused")}).`,
+      `- **It works on mainnet's real state:** in a local replay, the guard took a real depositor's position out at ${pct(get("fork.exit_util_bps"), 2)}, and Blend refused a same-size depositor without one ([fork test](contracts/earn-guard/tests/mainnet_fork.rs)).`,
+      `- **It could matter today:** the pool behind Varial Earn holds ${money(get("mainnet.usdc_supplied"))} of USDC, ${pct(get("mainnet.util_bps"))} of it lent out.${
+        get("exposure.k_largest_exceed_free") === 1
           ? ` One depositor holds ${usdM(get("exposure.top1_usdc"))}, more than the ${usdM(get("exposure.usdc_free"))} that was free when we scanned it ([scan](analysis/exposure/RESULT.md)).`
           : ""
       }`,
-      ...(has("killtest.verdict")
-        ? [
-            `- **What we did not find:** a mainnet victim. We looked for refused withdrawals after February's YieldBlox drain and found **${get("killtest.stress.refused_1207")} in ${get("killtest.stress.withdraws")}**, so our own [kill test](killtests/refused-withdrawals/RESULT.md) says ${get("killtest.verdict")}. Wallets that simulate first would hide a refusal, but we cannot show that.`,
-          ]
-        : []),
+      `- **What we did not find:** a mainnet victim. We looked for withdrawals Blend refused that February night and found **${get("killtest.stress.refused_1207")} in ${get("killtest.stress.withdraws")}**, so our own [kill test](killtests/refused-withdrawals/RESULT.md) says ${get("killtest.verdict")}. We claim the mechanism, not a rescue.`,
     ].join("\n"),
 
   glance: () =>
     [
-      `- **Theme:** open (Stellar Hacks: Full Orbit) · **network:** Stellar testnet; mainnet read-only`,
-      `- **Live app:** ${get("playground.url")} · guard ${contractLink("playground.guard")} · pool ${contractLink("playground.pool")}`,
-      `- **Recorded run:** guard ${contractLink("demo.guard")}, ${day(get("demo.recorded_at"))} ([deployments/testnet.json](deployments/testnet.json))`,
-      `- **Same bytes as mainnet:** Blend pool, backstop and factory wasm hashes match mainnet: ${["pool", "backstop", "pool_factory"].map((n) => `${n} ${get(`wasm.${n}.matches_mainnet`) ? "✓" : "✗"}`).join(", ")}`,
-      `- **Tests:** ${get("tests.passed")} passing, ${get("tests.failed")} failing (\`cargo test\`; ${get("tests.earn_guard")} on the guard, run against Blend's real v2 wasm)`,
-      `- **Security:** no review round, no paid audit ([docs/security-reviews.md](docs/security-reviews.md))`,
-      `- **Partners:** Blend (protocol the guard acts on) and Varial Earn (the pool it targets) are named, not partners. No partner integrations.`,
-      `- **Built:** all code written from ${get("git.first_commit_date")} (first commit \`${get("git.first_commit")}\`), inside the window; ${get("git.commits")} commits on ${get("git.commit_days")}`,
-      `- **Toolchain:** Rust 1.100.1 (rust-toolchain.toml), soroban-sdk 25, Node ≥ 22.18, @stellar/stellar-sdk 17`,
+      `All code was written inside the window: first commit \`${get("git.first_commit")}\` on ${get("git.first_commit_date")}, ${get("git.commits")} commits on ${get("git.commit_days")}.`,
+      `Live guard ${contractLink("playground.guard")}, pool ${contractLink("playground.pool")}, on Stellar testnet; mainnet is only read.`,
+      `Blend and Varial Earn are named because the guard acts on their pool. They are not partners.`,
     ].join("\n"),
 
   verify: () =>
     [
       `| To check | Do this |`,
       `|---|---|`,
-      `| You want to see it first | the live app shows the whole flow in about two minutes; the demo video is not recorded yet |`,
-      `| It's deployed | guard ${contractLink("playground.guard")} (live app) and ${contractLink("demo.guard")} (recorded run), both running \`artifacts/earn_guard.wasm\` (sha256 \`${String(get("wasm.guard.sha256")).slice(0, 16)}…\`, compared against testnet: ${["playground", "demo"].map((l) => `${l} ${get(`wasm.guard.${l}_matches_repo`) ? "✓" : "✗"}`).join(", ")}). \`npm run build:contracts\` rebuilds it; CI compares the rebuilt bytes. |`,
+      `| It's deployed | guard ${contractLink("playground.guard")} (live app) and ${contractLink("demo.guard")} (recorded run), both running \`artifacts/earn_guard.wasm\` (${["playground", "demo"].every((l) => get(`wasm.guard.${l}_matches_repo`)) ? "hash checked against testnet" : "**hash does not match testnet**"}). CI rebuilds it and compares the bytes |`,
+      `| Blend's code is the real one | pool, backstop and factory: ${["pool", "backstop", "pool_factory"].filter((n) => get(`wasm.${n}.matches_mainnet`)).length} of 3 hashes match mainnet ([hashes](docs/evidence.md#same-bytes-as-mainnet)) |`,
+      `| Arming is cheap | about ${Number(get("fees.live_arm_median_xlm")).toFixed(2)} XLM, the median of the last ${get("fees.live_arm_count")} on the live guard, on testnet. The first person on a new guard also pays its storage rent ([costs](docs/evidence.md#what-it-costs)) |`,
       `| The mechanism fires | keeper exit ${txLink("demo.tx.keeper_exit_alice")} and the twin's refusal ${txLink("demo.tx.bob_withdraw_refused")} |`,
-      `| Try it yourself | open ${get("playground.url")}, click *Use a burner key*, run the five steps, close the tab if you like, then press **92%**: the hosted keeper sends your USDCx back |`,
       `| The keeper cannot misuse an order | \`npm run attack\`, or *Run every attack* on the live app: ${get("attacks.refused")} of ${get("attacks.total")} attacks with real signed orders refused by the live contracts with the expected error; the unchanged order ${get("attacks.control") ? "goes through" : "did **not** go through"} (simulated ${day(get("attacks.at"))}, nothing sent) |`,
-      `| It works on mainnet's real state | \`npm run fork\`: Blend's deployed code and real positions, copied from mainnet ledger ${ledgerLink("fork.ledger")}, run locally with the guard ([what happens](#the-first-case)) |`,
-      `| It keeps working | the [canary workflow](.github/workflows/canary.yml) hands a two-rung order to the live app's keeper, starts a run, and only watches the chain. Scheduled twice an hour; GitHub often runs schedules late ([every run](https://github.com/Dydex/earnguard/actions/workflows/canary.yml)) |`,
+      `| It works on mainnet's real state | \`npm run fork\`: Blend's deployed code and real positions, copied from mainnet ledger ${ledgerLink("fork.ledger")}, run locally with the guard ([what happens](docs/evidence.md#the-first-case)) |`,
+      `| It keeps working | the [canary workflow](.github/workflows/canary.yml) hands a two-rung order to the live app's keeper, starts a run, and only watches the chain. We have started it by hand; it is also scheduled, but GitHub decides when that runs ([every run](https://github.com/Dydex/earnguard/actions/workflows/canary.yml)) |`,
       `| Tests pass | \`cargo test\` (${get("tests.passed")} tests, one of them the mainnet fork; the trip rule is checked over 14,112 edge combinations) |`,
-      `| The evidence reproduces | \`npm run demo\` replays the whole run on testnet; \`npm run evidence\` re-reads mainnet and rewrites every number in this README |`,
+      `| The evidence reproduces | \`npm run demo\` replays the whole run on testnet; \`npm run evidence\` re-reads mainnet and rewrites these numbers |`,
       `| The reviews are real | none were run: [docs/security-reviews.md](docs/security-reviews.md) says so and lists what the tests cover |`,
     ].join("\n"),
 
@@ -299,11 +298,27 @@ const blocks: Record<string, () => string> = {
       `| Stellar component | what it does here | measured |`,
       `|---|---|---|`,
       `| Soroban authorization entry | the exit order: one signature covers \`exit\` and Blend's \`submit\` | signed once; reuse refused (demo step 6) |`,
-      `| Soroban contract (Earn Guard) | stores the policy, re-reads the pool, gates the exit | arm fee ${get("demo.arm_fee_xlm")} XLM; exit fee ${get("demo.exit_fee_xlm")} XLM, paid by the keeper |`,
+      `| Soroban contract (Earn Guard) | stores the policy, re-reads the pool, gates the exit | arm fee ${Number(get("fees.second_arm_xlm")).toFixed(4)} XLM, plus ${Number(get("fees.first_arm_rent_xlm")).toFixed(2)} XLM of storage rent paid once by the first person on a new guard; exit fee ${get("demo.exit_fee_xlm")} XLM, paid by the keeper |`,
       `| Blend v2 pool \`submit\` | moves the USDC straight from the pool to the depositor | ${get("demo.alice_usdc_before_exit")} → ${get("demo.alice_usdc_after_exit")} USDCx in one transaction |`,
       `| Blend pool factory \`is_pool\` | \`arm\` accepts only pools Blend itself deployed | mainnet Fixed v2.1: ${get("mainnet.is_pool")} |`,
       `| Network config \`max_entry_ttl\` | caps how long a signed order can stay valid | ${Number(get("network.max_entry_ttl_ledgers")).toLocaleString("en-US")} ledgers, about ${get("network.max_entry_ttl_days")} days |`,
     ].join("\n"),
+
+  fees: () => {
+    const x = (k: string, d = 4) => Number(get(k)).toFixed(d);
+    return [
+      `| on testnet | fee |`,
+      `|---|---|`,
+      `| arming on the live guard, median of the last ${get("fees.live_arm_count")} | **${x("fees.live_arm_median_xlm")} XLM** |`,
+      `| an exit, paid by the keeper, median on the live guard | ${x("fees.live_exit_median_xlm")} XLM |`,
+      `| the very first arming on a new guard (${txLink("demo.tx.arm_alice")}) | ${x("fees.first_arm_xlm", 2)} XLM, of which ${x("fees.first_arm_rent_xlm", 2)} is storage rent |`,
+      `| the same depositor arming again 30 seconds later (${txLink("demo.tx.rearm_alice")}) | ${x("fees.second_arm_xlm")} XLM |`,
+      ``,
+      `Arming keeps the guard contract and its code alive for about 120 days. Whoever arms first pays for that, and so`,
+      `does whoever arms when under 30 days are left; everyone in between pays only for their own entry. The rent is read from each transaction's own`,
+      `metadata (\`node scripts/fees.ts\`). Mainnet fees are not measured: the guard is not deployed there.`,
+    ].join("\n");
+  },
 
   mainnet: () => {
     const ledger = Number(get("mainnet.ledger"));
@@ -330,7 +345,7 @@ const blocks: Record<string, () => string> = {
       ``,
       `| step | what happened | check |`,
       `|---|---|---|`,
-      `| 1 | Alice arms a guard at 90% utilization and signs one exit order (arm fee ${get("demo.arm_fee_xlm")} XLM) | ${txLink("demo.tx.arm_alice")} |`,
+      `| 1 | Alice arms a guard at 90% utilization and signs one exit order (fee ${get("demo.arm_fee_xlm")} XLM, nearly all of it the new guard's storage rent, [paid once](#what-it-costs)) | ${txLink("demo.tx.arm_alice")} |`,
       `| 2 | A borrower takes the pool to 85%: the keeper holds | ${txLink("demo.tx.borrow_850")} |`,
       `| 3 | The borrower takes it to ${pct(get("demo.util_bps_when_keeper_acts"), 0)}; Bob signs a full withdrawal while cash is still free | ${txLink("demo.tx.borrow_920")} |`,
       `| 4 | **The keeper submits Alice's order: ${get("demo.alice_usdc_before_exit")} → ${get("demo.alice_usdc_after_exit")} USDCx** (exit fee ${get("demo.exit_fee_xlm")} XLM, paid by the keeper) | ${txLink("demo.tx.keeper_exit_alice")} |`,
@@ -427,22 +442,28 @@ const blocks: Record<string, () => string> = {
       : "The kill test has not finished yet; see [killtests/refused-withdrawals](killtests/refused-withdrawals/README.md).",
 };
 
-let readme = readFileSync(README, "utf8");
-const markers = [...readme.matchAll(/<!-- facts:(begin [\w-]+|end) -->/g)].map((m) => m[1]);
-markers.forEach((m, i) => {
-  const want = i % 2 === 0 ? "begin" : "end";
-  if (!m.startsWith(want)) throw new Error(`README facts markers out of order at marker ${i + 1} (${m})`);
-});
 const rendered: string[] = [];
-for (const [name, render] of Object.entries(blocks)) {
-  // Lazy match from this block's begin marker to the first end marker after it.
-  // The newlines sit outside both markers, so an empty block cannot run on into
-  // the next block's end marker.
-  const re = new RegExp(`(<!-- facts:begin ${name} -->)[\\s\\S]*?(<!-- facts:end -->)`);
-  if (!re.test(readme)) continue;
-  readme = readme.replace(re, (_m, a, b) => `${a}\n${render()}\n${b}`);
-  rendered.push(name);
+for (const doc of DOCS) {
+  let text = readFileSync(root(doc), "utf8");
+  const markers = [...text.matchAll(/<!-- facts:(begin [\w-]+|end) -->/g)].map((m) => m[1]);
+  markers.forEach((m, i) => {
+    const want = i % 2 === 0 ? "begin" : "end";
+    if (!m.startsWith(want)) throw new Error(`${doc}: facts markers out of order at marker ${i + 1} (${m})`);
+  });
+  // Links in a block are relative to the repo root; a file in docs/ is one level down.
+  const relink = (s: string) => (doc.includes("/") ? s.replace(/\]\((?!https?:|#)/g, "](../") : s);
+  for (const [name, render] of Object.entries(blocks)) {
+    // Lazy match from this block's begin marker to the first end marker after it.
+    // The newlines sit outside both markers, so an empty block cannot run on into
+    // the next block's end marker.
+    const re = new RegExp(`(<!-- facts:begin ${name} -->)[\\s\\S]*?(<!-- facts:end -->)`);
+    if (!re.test(text)) continue;
+    text = text.replace(re, (_m, a, b) => `${a}\n${relink(render())}\n${b}`);
+    rendered.push(name);
+  }
+  writeFileSync(root(doc), text);
 }
-writeFileSync(README, readme);
+const unused = Object.keys(blocks).filter((n) => !rendered.includes(n));
+if (unused.length) throw new Error(`blocks in no document: ${unused.join(", ")}`);
 writeFileSync(FACTS, JSON.stringify([...facts.values()].sort((a, b) => a.key.localeCompare(b.key)), null, 2) + "\n");
-console.log(`facts.json: ${facts.size} facts · README blocks: ${rendered.join(", ")} · mainnet ledger ${get("mainnet.ledger")}${offline ? " (offline: kept)" : ""}`);
+console.log(`facts.json: ${facts.size} facts · blocks: ${rendered.join(", ")} · mainnet ledger ${get("mainnet.ledger")}${offline ? " (offline: kept)" : ""}`);
