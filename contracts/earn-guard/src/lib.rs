@@ -263,15 +263,24 @@ impl EarnGuard {
             panic_with_error!(&e, GuardError::NotTripped);
         }
 
-        // Effects before the external call.
-        e.storage().persistent().remove(&key);
-
         let token = token::Client::new(&e, &policy.asset);
         let before = token.balance(&user);
         let requests = exit_requests(&e, &policy.asset, collateral, supply);
+        let pool_client = pool::Client::new(&e, &pool);
         // from = spender = to = user: the pool can pay no one else.
-        pool::Client::new(&e, &pool).submit(&user, &user, &user, &requests);
+        pool_client.submit(&user, &user, &user, &requests);
         let amount_out = token.balance(&user) - before;
+
+        // The policy stays while the user still holds this asset in the pool,
+        // so a ladder of smaller signed orders can each fire in turn. It goes
+        // when the position is empty. A signed order still works only once:
+        // Soroban records its nonce. (Soroban does not allow re-entry, so
+        // updating storage after the pool call is safe.)
+        let index = pool_client.get_reserve(&policy.asset).config.index;
+        let left = pool_client.get_positions(&user);
+        if left.collateral.get(index).unwrap_or(0) + left.supply.get(index).unwrap_or(0) == 0 {
+            e.storage().persistent().remove(&key);
+        }
 
         Exited {
             user,

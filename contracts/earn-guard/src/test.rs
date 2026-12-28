@@ -539,6 +539,29 @@ fn smaller_tranche_still_exits_when_liquidity_is_short() {
     let tranche = 400 * USDC;
     assert_eq!(s.alice_exit(tranche), Ok(tranche));
     assert_eq!(s.alice_collateral(), 600 * USDC);
+    assert!(
+        s.guard.policy(&s.alice, &s.pool.address).is_some(),
+        "still armed while money is left in the pool"
+    );
+}
+
+/// A ladder: several signed orders, each for part of the position. Each one
+/// fires while the pool is tripped; the policy goes with the last of the money.
+#[test]
+fn ladder_of_orders_fires_in_turn_and_disarms_when_empty() {
+    let s = setup();
+    s.arm_alice();
+    s.borrow(91_000 * USDC);
+
+    assert_eq!(s.alice_exit(250 * USDC), Ok(250 * USDC));
+    assert_eq!(s.alice_exit(250 * USDC), Ok(250 * USDC));
+    assert!(s.guard.policy(&s.alice, &s.pool.address).is_some());
+    assert_eq!(s.alice_collateral(), 500 * USDC);
+
+    assert_eq!(s.alice_exit(WITHDRAW_ALL), Ok(500 * USDC));
+    assert_eq!(s.alice_collateral(), 0);
+    assert_eq!(s.guard.policy(&s.alice, &s.pool.address), None, "disarmed when empty");
+    assert_eq!(s.alice_exit(250 * USDC), Err(guard_err(GuardError::NotArmed)));
 }
 
 #[test]
