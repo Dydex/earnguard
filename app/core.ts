@@ -133,7 +133,7 @@ export function playground(state: State) {
 
   async function keep(order: ExitOrder) {
     if (order?.guard !== state.d.contracts.guard || order?.pool !== state.d.contracts.pool) {
-      throw new HttpError(400, "order is for a different guard or pool");
+      throw new HttpError(409, "this order was signed for an older guard contract; reload the page, arm again and sign a new order");
     }
     if (
       !StrKey.isValidEd25519PublicKey(order.user) ||
