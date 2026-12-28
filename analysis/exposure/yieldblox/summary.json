@@ -1,0 +1,33 @@
+{
+ "pool": "CCCCIQSDILITHMM7PBSLVDT5MISSY7R26MNZXCX4H7J5JQ5FPIYOGYFS",
+ "asset": "CCW67TSZV3SSS2HXMBQ5JFGCKJNXKZM7UQUWUZPUTHXSTZLEO7SJMI75",
+ "days": [
+  "2026-02-21",
+  "2026-02-22",
+  "2026-02-23"
+ ],
+ "ledgers": 44844,
+ "ledgers_missing": 0,
+ "reserve_changes": 755,
+ "guard_line_bps": 9000,
+ "before_ledger": 61340371,
+ "before_at": "2026-02-22 00:20:50",
+ "before_util_bps": 8054,
+ "cross_ledger": 61340384,
+ "cross_at": "2026-02-22 00:22:09",
+ "cross_util_bps": 9390,
+ "cross_supplied": 7488341,
+ "cross_free": 456300,
+ "shut_ledger": 61341200,
+ "shut_at": "2026-02-22 01:41:07",
+ "shut_util_bps": 9948,
+ "shut_free": 36533,
+ "minutes_line_to_99": 79,
+ "lowest_free": 22,
+ "lowest_free_at": "2026-02-22 01:52:11",
+ "lowest_free_ledger": 61341314,
+ "lowest_free_supplied": 7018192,
+ "hours_at_or_above_line": 2.3,
+ "hours_at_or_above_99": 0.7,
+ "below_99_again_at": "2026-02-22 02:26:43"
+}
