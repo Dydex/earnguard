@@ -12,6 +12,15 @@ Earn Guard
 Stop-loss orders for Blend deposits on Stellar: sign once, and when the pool
 runs short of cash a keeper sends your deposit back to your own wallet.
 
+## The problem
+
+On 22 February 2026, YieldBlox's USDC reserve on mainnet passed 90% lent out
+with `{yieldblox.cross_free}` free. A 90% guard would have fired
+`{yieldblox.minutes_line_to_99}` minutes before the reserve passed 99%; it fell
+to `{yieldblox.lowest_free}` behind `{yieldblox.lowest_free_supplied}` of
+deposits. That is enough for the first people out, not for everyone, and the
+cash came back later that night.
+
 ## What it does
 
 A Blend depositor, including one using Varial Earn, arms a policy (exit at a

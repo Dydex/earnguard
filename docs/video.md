@@ -1,7 +1,7 @@
 # Demo video: brief and script
 
-Status, 2026-12-28: not recorded yet. Record it from https://earnguard.vercel.app
-with a fresh burner key, after `npm run evidence` has refreshed facts.json.
+Status, 2026-12-28: recorded from https://earnguard.vercel.app, not linked yet.
+The voice-over is AI-generated.
 
 ## Brief
 
