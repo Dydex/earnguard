@@ -249,7 +249,10 @@ impl EarnGuard {
     /// the exact request list the pool will receive.
     ///
     /// Callable by anyone holding the user's signed authorization entry.
-    /// One-shot: the policy is cleared on success.
+    /// Each signed entry works once (Soroban spends its nonce). The policy
+    /// stays armed while the user still holds the asset in the pool, so a
+    /// ladder of smaller signed entries can fire in turn; it is cleared when
+    /// the position is empty.
     pub fn exit(e: Env, user: Address, pool: Address, collateral: i128, supply: i128) -> i128 {
         user.require_auth();
         if collateral < 0 || supply < 0 || (collateral == 0 && supply == 0) {
