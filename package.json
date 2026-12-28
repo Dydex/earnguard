@@ -10,6 +10,7 @@
     "deploy:testnet": "node scripts/deploy-testnet.ts",
     "demo": "node scripts/demo.ts",
     "keeper": "node keeper/keeper.ts",
+    "canary": "node scripts/canary.ts",
     "typecheck": "tsc -p .",
     "snapshot": "node scripts/mainnet-snapshot.ts",
     "fork:snapshot": "node scripts/fork-snapshot.ts",
