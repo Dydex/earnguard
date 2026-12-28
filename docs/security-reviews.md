@@ -23,6 +23,23 @@ the contract has no upgrade function, and each fix changes the order format.
 | 5 | **Dust keeps a policy alive.** The policy clears only when the position is exactly empty, so a ladder that leaves interest behind stays armed. | A little storage rent. Unused orders stay valid until they expire. | Limit |
 | 6 | **The keeper is not paid.** Whoever submits the order pays its fee. | If no one is willing to, nothing happens. | Limit |
 
+## Do the tests notice when the contract is broken?
+
+[cargo-mutants](https://mutants.rs) makes one small change to the contract at a
+time and checks that some test fails. It ran on GitHub on 2026-12-28
+([run](https://github.com/Dydex/earnguard/actions/runs/52400146934), marked
+failed because mutants were missed):
+
+| Changes tried | Did not compile | Caught | Missed |
+|---|---|---|---|
+| 89 | 11 | 72 | 6 |
+
+The six it missed were gaps in the tests, not bugs in the contract: how long
+storage is kept alive (3), switching the backstop trigger off (1), clearing the
+policy when both buckets hold the same amount (1), and interest owed by
+borrowers (1). We added four tests, then tried those six changes again on a
+laptop: all six are caught. The contract did not change.
+
 ## Attacks the tests cover
 
 Each attack is judged by what the attacker gains. Because the signed exit

@@ -88,7 +88,7 @@ with your tab closed ([side by side](docs/how-it-works.md#prior-art)).
 | The keeper cannot misuse an order | `npm run attack`, or *Run every attack* on the live app: 8 of 8 attacks with real signed orders refused by the live contracts with the expected error; the unchanged order goes through (simulated 2026-12-28, nothing sent) |
 | It works on mainnet's real state | `npm run fork`: Blend's deployed code and real positions, copied from mainnet ledger [66233902](https://stellar.expert/explorer/public/ledger/66233902), run locally with the guard ([what happens](docs/evidence.md#the-first-case)) |
 | It keeps working | the [canary workflow](.github/workflows/canary.yml) hands a two-rung order to the live app's keeper, starts a run, and only watches the chain. It starts by itself after every push that passes CI ([first automatic run](https://github.com/Dydex/earnguard/actions/runs/52400242367), 2026-12-28; [every run](https://github.com/Dydex/earnguard/actions/workflows/canary.yml)) |
-| Tests pass | `cargo test` (22 tests, one of them the mainnet fork; the trip rule is checked over 14,112 edge combinations) |
+| Tests pass | `cargo test` (26 tests, one of them the mainnet fork; the trip rule is checked over 14,112 edge combinations). Breaking the contract on purpose in 78 ways: the tests caught 72, and four new tests catch the other 6 ([details](docs/security-reviews.md#do-the-tests-notice-when-the-contract-is-broken)) |
 | The evidence reproduces | `npm run demo` replays the whole run on testnet; `npm run evidence` re-reads mainnet and rewrites these numbers |
 | What a review found | one self-review, by the AI tool that helped write the code: no way found to take a deposit, six limits written down. Nobody independent has reviewed it ([docs/security-reviews.md](docs/security-reviews.md)) |
 <!-- facts:end -->
@@ -106,7 +106,7 @@ with your tab closed ([side by side](docs/how-it-works.md#prior-art)).
 ## Built during the hackathon
 
 <!-- facts:begin glance -->
-All code was written inside the window: first commit `08f9441` on 2026-12-24, 109 commits on 2026-12-24, 2026-12-27, 2026-12-28.
+All code was written inside the window: first commit `08f9441` on 2026-12-24, 110 commits on 2026-12-24, 2026-12-27, 2026-12-28.
 Live guard [`CAPOQX6G…QKIG`](https://stellar.expert/explorer/testnet/contract/CAPOQX6GJBOBDJSEXINZ7DEHV2ISYTTKSON6FWZ2FMJERN4YMQTUQKIG), pool [`CBU3BACU…FNL4`](https://stellar.expert/explorer/testnet/contract/CBU3BACU7SV6KPB4FYNNSRISUPLE6GO3LQTQRSPH3YLZRAGFW52MFNL4), on Stellar testnet; mainnet is only read.
 Blend and Varial Earn are named because the guard acts on their pool. They are not partners.
 <!-- facts:end -->
