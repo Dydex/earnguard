@@ -1,7 +1,8 @@
 # Demo video: brief and script
 
-Status, 2026-12-28: recorded from https://earnguard.vercel.app, not linked yet.
-The voice-over is AI-generated.
+Status, 2026-12-29: published at https://youtu.be/YPoiRvzCvw8 (1:48), captured from
+https://earnguard.vercel.app. The voice-over is AI-generated (ElevenLabs).
+The script below was the plan; the words actually spoken are at the end.
 
 ## Brief
 
@@ -30,7 +31,7 @@ addresses of real parties (the testnet burner is fine).
 
 **Length.** Under 3 minutes, screen capture plus voice-over.
 
-## Script
+## Planned script
 
 | time | shot | narration (word for word) | on-screen text |
 |---|---|---|---|
@@ -43,3 +44,32 @@ addresses of real parties (the testnet burner is fine).
 | 2:05–2:25 | README prior-art table | "Older Blend tools send alerts. Earn Guard acts, with nobody awake, and your money never leaves your own Blend position until it does." | – |
 | 2:25–2:45 | security-reviews.md attack table | "Keepers can't change the amount, the recipient or the moment, and an order works once. The tests prove each of those on Blend's real contracts." | `tests.passed` |
 | 2:45–3:00 | README first screen | "It's testnet only, no outside users yet, and our mainnet kill test found no refusal so far. Links are below." | `killtest.verdict`, live URL |
+
+## As filmed
+
+| time | narration (word for word) |
+|---|---|
+| 0:00 | When you lend in a pool, your cash is only there until borrowers take it. |
+| 0:05 | This is live from mainnet: the Blend pool behind Varial Earn. Most of it is lent out. Only about four million dollars is free to withdraw. |
+| 0:14 | If too many people leave at once, Blend refuses the rest, until borrowers repay. |
+| 0:19 | Earn Guard lets you sign your way out in advance. This is testnet, running Blend's mainnet contract code. |
+| 0:26 | I open a test account. |
+| 0:28 | Get a hundred test dollars. |
+| 0:30 | And deposit them into the pool. |
+| 0:33 | I set my line: get me out when ninety percent is lent out. |
+| 0:38 | Then I sign one exit order. It can only send this money back to me. |
+| 0:43 | The hosted keeper now holds my order, so I can close the page. |
+| 0:48 | My tab is gone. |
+| 0:50 | In a different browser, with no wallet, borrowers rush in and take the pool to ninety-two percent. |
+| 0:57 | Moments later, I open my page again. The pool is empty for me, and my hundred dollars are back in my wallet. |
+| 1:04 | And without a guard? In our recorded run, the guarded exit went through. |
+| 1:09 | One ledger later, the same withdrawal without a guard failed. |
+| 1:13 | But what if the keeper is dishonest? These are real signed orders. Let's try to steal them. |
+| 1:19 | The live contracts refuse all eight attacks. The honest order still goes through. |
+| 1:25 | We also replayed the real mainnet pool on our own machine. The guard got a real depositor's position out at ninety percent. |
+| 1:33 | This is testnet only, with no users yet and no audit. We found no past victims on mainnet, so we claim the mechanism, not a rescue. |
+| 1:42 | Try it yourself in two minutes. No wallet needed. |
+
+Waiting time is cut. The "Tab closed" effect is an animation; in the capture
+the page was closed, the run was started from a separate browser session, and
+the page was opened again.

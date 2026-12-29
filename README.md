@@ -3,7 +3,7 @@
 **A stop-loss for Blend deposits on Stellar. Sign once, and when the pool runs
 short of cash, your deposit goes back to your own wallet.**
 
-**[Live app](https://earnguard.vercel.app)** · [Replay 22 February](https://earnguard.vercel.app/#top) · [Try to break it](https://earnguard.vercel.app/#break) · [Evidence](docs/evidence.md) · [How it works](docs/how-it-works.md) · [SDK](sdk/README.md) · Demo video: not linked yet
+**[Live app](https://earnguard.vercel.app)** · [Replay 22 February](https://earnguard.vercel.app/#top) · [Try to break it](https://earnguard.vercel.app/#break) · [Evidence](docs/evidence.md) · [How it works](docs/how-it-works.md) · [SDK](sdk/README.md) · [Demo video (1:48)](https://youtu.be/YPoiRvzCvw8)
 
 [![ci](https://github.com/Dydex/earnguard/actions/workflows/ci.yml/badge.svg)](https://github.com/Dydex/earnguard/actions/workflows/ci.yml) Built for Stellar Hacks: Full Orbit. Testnet only, not audited.
 
