@@ -235,6 +235,18 @@ if (existsSync(spellsPath)) {
   for (const k of ["from_ledger", "from_at", "until_ledger", "until_at", "minutes", "lowest_free_usdc", "supplied_usdc"]) put(`spells.longest.${k}`, s.longest[k], src);
 }
 
+const walletPath = root("analysis/wallet-exits.json");
+if (existsSync(walletPath)) {
+  const exits = JSON.parse(readFileSync(walletPath, "utf8")).events.filter((e: any) => e.event === "exited");
+  const src = "analysis/wallet-exits.json (scripts/wallet-exits.ts, read from testnet)";
+  put("wallet.exits", exits.length, src);
+  exits.forEach((e: any, i: number) => {
+    put(`wallet.exit${i + 1}.tx`, e.tx, src);
+    put(`wallet.exit${i + 1}.amount`, e.amount_out, src);
+    put(`wallet.exit${i + 1}.at`, e.at, src);
+  });
+}
+
 const kt2Path = root("killtests/varial-pool/results/summary.json");
 if (existsSync(kt2Path)) {
   const s = JSON.parse(readFileSync(kt2Path, "utf8"));
@@ -303,8 +315,9 @@ const blocks: Record<string, () => string> = {
       `| Arming is cheap | about ${Number(get("fees.live_arm_median_xlm")).toFixed(2)} XLM, the median of the last ${get("fees.live_arm_count")} on the live guard, on testnet. The first person on a new guard also pays its storage rent ([costs](docs/evidence.md#what-it-costs)) |`,
       `| The mechanism fires | keeper exit ${txLink("demo.tx.keeper_exit_alice")} and the twin's refusal ${txLink("demo.tx.bob_withdraw_refused")} |`,
       `| The keeper cannot misuse an order | \`npm run attack\`, or *Run every attack* on the live app: ${get("attacks.refused")} of ${get("attacks.total")} attacks with real signed orders refused by the live contracts with the expected error; the unchanged order ${get("attacks.control") ? "goes through" : "did **not** go through"} (simulated ${day(get("attacks.at"))}, nothing sent) |`,
+      `| It works with a real wallet | the builder's own Varial wallet armed and signed on the live app, and the hosted keeper sent ${Number(get("wallet.exit1.amount")).toFixed(2)} USDCx back, twice: ${txLink("wallet.exit1.tx")} and ${txLink("wallet.exit2.tx")} (${day(get("wallet.exit1.at"))}, testnet) |`,
       `| It works on mainnet's real state | \`npm run fork\`: Blend's deployed code and real positions, copied from mainnet ledger ${ledgerLink("fork.ledger")}, run locally with the guard ([what happens](docs/evidence.md#the-first-case)) |`,
-      `| It keeps working | the [canary workflow](.github/workflows/canary.yml) hands a two-rung order to the live app's keeper, starts a run, and only watches the chain. It starts by itself after every push that passes CI ([first automatic run](https://github.com/Dydex/earnguard/actions/runs/52400242367), 2026-12-28; [every run](https://github.com/Dydex/earnguard/actions/workflows/canary.yml)) |`,
+      `| It keeps working | the [canary workflow](.github/workflows/canary.yml) hands a two-rung order to the live app's keeper, starts a run, and only watches the chain. It starts by itself after every push that passes CI ([first](https://github.com/Dydex/earnguard/actions/runs/52400242367)) and on a schedule GitHub may delay or skip ([first](https://github.com/Dydex/earnguard/actions/runs/52446861584); [every run](https://github.com/Dydex/earnguard/actions/workflows/canary.yml)) |`,
       `| Tests pass | \`cargo test\` (${get("tests.passed")} tests, one of them the mainnet fork; the trip rule is checked over 14,112 edge combinations). Breaking the contract on purpose in 78 ways: the tests caught 72, and four new tests catch the other 6 ([details](docs/security-reviews.md#do-the-tests-notice-when-the-contract-is-broken)) |`,
       `| The evidence reproduces | \`npm run demo\` replays the whole run on testnet; \`npm run evidence\` re-reads mainnet and rewrites these numbers |`,
       `| What a review found | one self-review, by the AI tool that helped write the code: no way found to take a deposit, six limits written down. Nobody independent has reviewed it ([docs/security-reviews.md](docs/security-reviews.md)) |`,

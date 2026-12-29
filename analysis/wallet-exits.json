@@ -1,0 +1,40 @@
+{
+ "guard": "CAPOQX6GJBOBDJSEXINZ7DEHV2ISYTTKSON6FWZ2FMJERN4YMQTUQKIG",
+ "address": "GDRLPQ7UAJW4KH6RXXAFWHL64OZDQ3RTLMJDPIKI45KKFRESVVG3CHA4",
+ "events": [
+  {
+   "event": "armed",
+   "at": "2026-12-29T06:53:21Z",
+   "ledger": 6500708,
+   "tx": "2571f1056dbd57c07001d9aac60a144392aae36b5fab34f2dd96065b9734788b",
+   "submitted_by": "GDRLPQ7UAJW4KH6RXXAFWHL64OZDQ3RTLMJDPIKI45KKFRESVVG3CHA4",
+   "max_util_bps": 9000
+  },
+  {
+   "event": "exited",
+   "at": "2026-12-29T06:58:51Z",
+   "ledger": 6500774,
+   "tx": "2d3b4574164c2c2390c60668b2248327560a4b19e87666cc329ae23bedb154df",
+   "submitted_by": "GCTHCRBIJODB4WYHBMHTNAYOKNRSAZ2ZYNK6GZO7FPYTVOBHYCQA3TQI",
+   "amount_out": 100.0079295,
+   "util_bps": 9200
+  },
+  {
+   "event": "armed",
+   "at": "2026-12-29T07:00:21Z",
+   "ledger": 6500792,
+   "tx": "a6eff7f5bc7c7c7b12a70fccd39b4cdefcc062ccebabf02eeca591ada9202899",
+   "submitted_by": "GDRLPQ7UAJW4KH6RXXAFWHL64OZDQ3RTLMJDPIKI45KKFRESVVG3CHA4",
+   "max_util_bps": 9000
+  },
+  {
+   "event": "exited",
+   "at": "2026-12-29T07:01:11Z",
+   "ledger": 6500802,
+   "tx": "590b29fa8d6cc5759aac2486f92d37afe9573a622788a01108daf83673023eaf",
+   "submitted_by": "GCTHCRBIJODB4WYHBMHTNAYOKNRSAZ2ZYNK6GZO7FPYTVOBHYCQA3TQI",
+   "amount_out": 100.0080499,
+   "util_bps": 9200
+  }
+ ]
+}
