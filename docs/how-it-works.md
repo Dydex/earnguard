@@ -263,17 +263,18 @@ directories, on 2026-12-23 and again on 2026-12-27.
 
 Until 28 December this page said we had found no other depositor-side exit.
 That was wrong: we had missed two entries, both named Postern. This is how we
-read their public repos that day.
+read their public repos that day, checked again on 29 December.
 
 | | Earn Guard | [ROHANROOSWELT/Postern](https://github.com/ROHANROOSWELT/Postern) | [UEddy/Postern](https://github.com/UEddy/Postern) |
 |---|---|---|---|
 | Repo created | 2026-12-24 | 2026-12-24 | 2026-12-19 |
 | Where the money sits | your own Blend position | your own position | a Postern vault you deposit into |
 | What you sign | one order per exit | one exit | a deposit into the vault |
-| What sets it off | lent-out share, backstop queue or pool on ice, whichever comes first; the contract re-reads them | the relayer's timing, with an optional "cash below" condition | 27 on-chain rules, including oracle jumps and code or admin changes |
+| What sets it off | lent-out share, backstop queue or pool on ice, whichever comes first; the contract re-reads them | the relayer's timing, with an optional "cash below" condition its contract re-checks | 27 on-chain rules, including oracle jumps and code or admin changes |
 | Partial exits | a ladder of orders | – | staged exits |
 | Minimum payout | **no** | yes | – |
 | Pins the pool's code | **no** | yes | watches for changes |
+| Hosted keeper | yes | yes | – |
 | Pays the keeper | no, the keeper pays the fee | optional tip | held bounty |
 | Protocols | Blend v2 | Blend, and SEP-56 vaults | Blend, Upshift, DeFindex, Aquarius, Soroswap |
 
@@ -281,7 +282,7 @@ read their public repos that day.
 vault watching many protocols, UEddy's covers far more than ours. If you want a
 floor under the payout, ROHANROOSWELT's has one and ours does not. Ours is for
 someone who wants to leave their money where it is in Blend, pick the line
-themselves, and close the tab.
+themselves (utilization, backstop queue or ice), and leave in steps.
 
 Other entries work on neighbouring problems: SohamJuneja/parachute (created
 2026-12-17) and DarkFlamerDev/liqward (2026-12-25) protect borrowers from
