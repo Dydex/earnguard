@@ -325,7 +325,7 @@ function renderProof() {
       k: "Today's mainnet pool, replayed",
       v: `out at ${(Number(fact("fork.exit_util_bps")) / 100).toFixed(2)}%`,
       cls: "safe",
-      p: `The pool behind Varial Earn, copied from mainnet ledger ${fact("fork.ledger")} into a local test: a real $${fact("fork.guarded_usdc")} depositor's order fired; a same-size depositor without one was refused (${fact("fork.twin_refused_code")}).`,
+      p: `The pool behind Varial Earn, copied from mainnet ledger ${fact("fork.ledger")} into a local test: a real $${fact("fork.guarded_usdc")} depositor's order fired; a similar-size depositor without one was refused (${fact("fork.twin_refused_code")}).`,
       a: `<a href="${REPO}/contracts/earn-guard/tests/mainnet_fork.rs" target="_blank" rel="noopener">fork test ↗</a>`,
     },
     {
@@ -339,7 +339,7 @@ function renderProof() {
       k: "Mainnet, 22 February 2026",
       v: `${fact("yieldblox.minutes_line_to_99")} minutes`,
       cls: "safe",
-      p: `YieldBlox's USDC reserve crossed 90% with $${Number(fact("yieldblox.cross_free")).toLocaleString("en-US")} free. A 90% guard had that long before it fell to $${fact("yieldblox.lowest_free")} behind $${(Number(fact("yieldblox.lowest_free_supplied")) / 1e6).toFixed(2)}M of deposits.`,
+      p: `YieldBlox's USDC reserve crossed 90% with $${Number(fact("yieldblox.cross_free")).toLocaleString("en-US")} free. A 90% guard had that long before the reserve passed 99%. It bottomed out at $${fact("yieldblox.lowest_free")} behind $${(Number(fact("yieldblox.lowest_free_supplied")) / 1e6).toFixed(2)}M of deposits.`,
       a: `<a href="${REPO}/analysis/exposure/yieldblox/RESULT.md" target="_blank" rel="noopener">ledger-by-ledger timeline ↗</a>`,
     },
     {

@@ -289,7 +289,7 @@ const blocks: Record<string, () => string> = {
     [
       `- **The night it is for:** on 22 February 2026, YieldBlox's USDC reserve on mainnet passed 90% lent out with ${usdWhole(get("yieldblox.cross_free"))} still free. A 90% guard had **${get("yieldblox.minutes_line_to_99")} minutes** before the reserve passed 99%; it bottomed out at $${get("yieldblox.lowest_free")} behind ${usdM(get("yieldblox.lowest_free_supplied"))} of deposits. That is enough for the first people out, not for everyone, and the cash came back later that night ([ledger by ledger](analysis/exposure/yieldblox/RESULT.md)).`,
       `- **It works, on testnet:** a guarded depositor got ${get("demo.alice_usdc_after_exit")} USDCx back when the pool crossed her line (${txLink("demo.tx.keeper_exit_alice")}). An unguarded one who signed at the same moment was refused by Blend, error ${get("demo.bob_refusal_code")} (${txLink("demo.tx.bob_withdraw_refused")}).`,
-      `- **It works on mainnet's real state:** in a local replay, the guard took a real depositor's position out at ${pct(get("fork.exit_util_bps"), 2)}, and Blend refused a same-size depositor without one ([fork test](contracts/earn-guard/tests/mainnet_fork.rs)).`,
+      `- **It works on mainnet's real state:** in a local replay, the guard took a real depositor's position out at ${pct(get("fork.exit_util_bps"), 2)}, and Blend refused a similar-size depositor without one ([fork test](contracts/earn-guard/tests/mainnet_fork.rs)).`,
       `- **It could matter today:** the pool behind Varial Earn holds ${money(get("mainnet.usdc_supplied"))} of USDC, ${pct(get("mainnet.util_bps"))} of it lent out.${
         get("exposure.k_largest_exceed_free") === 1
           ? ` One depositor holds ${usdM(get("exposure.top1_usdc"))}, more than the ${usdM(get("exposure.usdc_free"))} that was free when we scanned it ([scan](analysis/exposure/RESULT.md)).`
@@ -301,7 +301,7 @@ const blocks: Record<string, () => string> = {
 
   glance: () =>
     [
-      `All code was written inside the window: first commit \`${get("git.first_commit")}\` on ${get("git.first_commit_date")}, ${get("git.commits")} commits on ${get("git.commit_days")}.`,
+      `All code was written inside the window: first commit \`${get("git.first_commit")}\` on ${get("git.first_commit_date")}, with commits on ${get("git.commit_days")}.`,
       `Live guard ${contractLink("playground.guard")}, pool ${contractLink("playground.pool")}, on Stellar testnet; mainnet is only read.`,
       `Blend and Varial Earn are named because the guard acts on their pool. They are not partners.`,
     ].join("\n"),

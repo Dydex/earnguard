@@ -16,7 +16,7 @@ repay. Whoever leaves first gets out, so someone has to be watching.
 <!-- facts:begin headline -->
 - **The night it is for:** on 22 February 2026, YieldBlox's USDC reserve on mainnet passed 90% lent out with $456,300 still free. A 90% guard had **79 minutes** before the reserve passed 99%; it bottomed out at $22 behind $7.02M of deposits. That is enough for the first people out, not for everyone, and the cash came back later that night ([ledger by ledger](analysis/exposure/yieldblox/RESULT.md)).
 - **It works, on testnet:** a guarded depositor got 50.00 USDCx back when the pool crossed her line ([`e52123ed…9479`](https://stellar.expert/explorer/testnet/tx/e52123ed804533e28a3fec413564e8dea43e11b493f862e12750c6d856fd9479)). An unguarded one who signed at the same moment was refused by Blend, error 1207 ([`63fe6e72…f3be`](https://stellar.expert/explorer/testnet/tx/63fe6e724a477cacd9dc21a9a91f147b436043088790b8a99b5e0280875af3be)).
-- **It works on mainnet's real state:** in a local replay, the guard took a real depositor's position out at 90.09%, and Blend refused a same-size depositor without one ([fork test](contracts/earn-guard/tests/mainnet_fork.rs)).
+- **It works on mainnet's real state:** in a local replay, the guard took a real depositor's position out at 90.09%, and Blend refused a similar-size depositor without one ([fork test](contracts/earn-guard/tests/mainnet_fork.rs)).
 - **It could matter today:** the pool behind Varial Earn holds $27.92M of USDC, 85.2% of it lent out. One depositor holds $13.86M, more than the $3.92M that was free when we scanned it ([scan](analysis/exposure/RESULT.md)).
 - **It has run dry before:** between 2026-11-02 and 2026-12-06, that same pool was 99% or more lent out 10 times, with at most $53,450 in it each time and once for 4.5 hours with $0.01 free. In 6 of the 10 it went from under 90% to over 99% in one step, too fast for a 90% guard ([each spell](docs/evidence.md#when-it-ran-dry)).
 - **What we did not find:** a mainnet victim. We looked for withdrawals Blend refused that February night and found **0 in 223**, and **0 in 9** while Varial Earn's pool was dry. Our own kill tests say FAIL ([first](killtests/refused-withdrawals/RESULT.md)) and FAIL ([second](killtests/varial-pool/RESULT.md)). We claim the mechanism, not a rescue.
@@ -72,9 +72,10 @@ Two other entries in this hackathon, both called Postern, also get lenders out.
 many more triggers, for money deposited in its vault.
 [ROHANROOSWELT/Postern](https://github.com/ROHANROOSWELT/Postern) is the closest
 to this: no custody, one signed exit, and a minimum payout we do not have. Earn
-Guard's own part is the line you set and the contract re-checks (cash, backstop
-queue, pool on ice), a ladder of partial exits, and a hosted keeper that works
-with your tab closed ([side by side](docs/how-it-works.md#prior-art)).
+It also has a hosted relayer and can wait for cash to fall below a level. Earn
+Guard's own part is the choice of line (share lent out, backstop queue, pool on
+ice, whichever comes first), re-checked by the contract, and a ladder of partial
+exits for one position left in Blend ([side by side](docs/how-it-works.md#prior-art)).
 
 ## Do not take our word for it
 
@@ -107,7 +108,7 @@ with your tab closed ([side by side](docs/how-it-works.md#prior-art)).
 ## Built during the hackathon
 
 <!-- facts:begin glance -->
-All code was written inside the window: first commit `08f9441` on 2026-12-24, 112 commits on 2026-12-24, 2026-12-27, 2026-12-28.
+All code was written inside the window: first commit `08f9441` on 2026-12-24, with commits on 2026-12-24, 2026-12-27, 2026-12-28, 2026-12-29.
 Live guard [`CAPOQX6G…QKIG`](https://stellar.expert/explorer/testnet/contract/CAPOQX6GJBOBDJSEXINZ7DEHV2ISYTTKSON6FWZ2FMJERN4YMQTUQKIG), pool [`CBU3BACU…FNL4`](https://stellar.expert/explorer/testnet/contract/CBU3BACU7SV6KPB4FYNNSRISUPLE6GO3LQTQRSPH3YLZRAGFW52MFNL4), on Stellar testnet; mainnet is only read.
 Blend and Varial Earn are named because the guard acts on their pool. They are not partners.
 <!-- facts:end -->
