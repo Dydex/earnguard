@@ -74,6 +74,54 @@ because Blend rejects a withdrawal from an empty bucket (`1217`).
   them fires rung by rung
   (`ladder_of_orders_fires_in_turn_and_disarms_when_empty`).
 
+## Handover: a way out of an empty pool
+
+[contracts/handover](../contracts/handover/src/lib.rs) is a separate contract.
+The guard does not depend on it, and did not change.
+
+```
+Handover.fill(pool, asset, sell, buy)          anyone submits
+  ├─ refuses unless Blend would refuse the seller (NotStuck)
+  ├─ BlendPool.submit(buyer)   buyer's cash in, as the buyer's own deposit
+  ├─ BlendPool.submit(seller)  the same cash out, to Handover
+  └─ pays the seller, and the buyer's fee, in the same call
+```
+
+Blend positions cannot be transferred, so the buyer does not receive yours. They
+make a new deposit, and that cash pays you out.
+
+The seller signs `Sell { seller, amount, collateral, max_fee_bps }` and the buyer
+signs `Buy { buyer, lot, min_take, fee_bps }`, each with the pool and the asset.
+Neither signature mentions the other side (`require_auth_for_args`), so an order
+works with any counterparty and only inside `fill`
+([keeper/handover.ts](../keeper/handover.ts)). The contract has no admin and no
+upgrade function, and keeps nothing between transactions.
+
+### Limits of a handover
+
+- **It needs a buyer.** There is no market of buyers yet, and no place to post
+  offers. What is built is the contract and the signed orders.
+- **Interest adds a gap.** If a pool stays empty, debts grow past all deposits
+  together, and Blend refuses every withdrawal until that gap is covered for the
+  whole pool. On a copy of mainnet's $24M reserve the buyer would need about
+  $67,000 extra after a day, and $468,000 after a week
+  ([result](../killtests/swap-exit/RESULT.md)). They keep it as a deposit.
+- **The buyer carries the risk from then on.** Their money is in a pool with no
+  cash, and a later bad-debt write-down is theirs. `min_take` stops a tiny seller
+  from locking up a large lot for a tiny fee.
+- **The buyer's cash is not reserved.** If they have spent it, the order fails
+  and nobody loses anything but the submitter's fee.
+- **The fee covers the whole amount.** If the pool could pay part of what you
+  ask for, you still count as stuck and pay the fee on all of it. Withdraw what
+  is free first, then sign for the rest.
+- **The pool can be emptied on purpose.** A lender rich enough to take out all
+  the cash could make you count as stuck and collect a buyer's fee. The most it
+  costs you is the fee you signed.
+- **A signed order cannot be cancelled** before it expires. A seller can make it
+  useless by withdrawing, a buyer by moving the cash. Sign short expiries.
+- **Blend must accept the buyer's deposit.** If it refuses new deposits (for
+  example at the supply cap), there is no handover.
+
 ## Contract interface
 
 ```rust
@@ -135,6 +183,7 @@ returns `is_pool(Fixed v2.1) = true`. The guard is not deployed on mainnet.
 | Prices | – | an admin-set SEP-40 demo oracle ([contracts/demo-oracle](../contracts/demo-oracle)); never for real funds |
 | Borrower demand | real Blend borrows and repays | one demo borrower moved by the stress buttons |
 | Keeper | real transactions, real fees | one hosted keeper, ours, or your own with `npm run keeper`; no keeper network |
+| Handover | real contract, real signatures and transactions, on its own testnet pool | buyer and seller are both our test accounts; no outside buyer exists yet |
 | Mainnet numbers | live reads of the Fixed v2.1 pool | – |
 
 ## The live app and its keeper
@@ -219,6 +268,8 @@ demo price feed and Earn Guard. Then:
 | [contracts/earn-guard/src/test.rs](../contracts/earn-guard/src/test.rs) | tests on Blend's real v2 pool, backstop and factory |
 | [keeper/order.ts](../keeper/order.ts) | building and signing an exit order by hand (simulation can't produce it: the call reverts while the pool is calm) |
 | [keeper/keeper.ts](../keeper/keeper.ts) | the keeper: `node keeper/keeper.ts <orders-dir>` |
+| [contracts/handover](../contracts/handover/src/lib.rs), [keeper/handover.ts](../keeper/handover.ts) | the handover contract, and signing its two orders |
+| [scripts/handover-testnet.ts](../scripts/handover-testnet.ts), [app/handover-cases.ts](../app/handover-cases.ts) | the recorded testnet handover; the cases the live app and `npm run handover:check` try |
 | [scripts/lib/stack.ts](../scripts/lib/stack.ts) | deploying Blend v2 on testnet from the wasms |
 | [scripts/mainnet-snapshot.ts](../scripts/mainnet-snapshot.ts) | the live mainnet check |
 | [app/core.ts](../app/core.ts), [app/web/](../app/web/) | the playground: orders, faucet and stress API, and the browser UI that signs orders |
@@ -230,12 +281,13 @@ demo price feed and Earn Guard. Then:
 
 ```
 contracts/earn-guard   the guard (Soroban, soroban-sdk 25)
+contracts/handover     a buyer takes over a deposit from an empty pool
 contracts/demo-oracle  SEP-40 price feed for the testnet pool
 keeper/                exit orders and the keeper
 app/                   playground API (core.ts), local server, Vercel entry, web UI
 scripts/               testnet deploy, demo, mainnet snapshot
 vendor/blend-v2        Blend's MIT-licensed v2 wasms, with hashes
-artifacts/             built guard and oracle wasms used by the scripts
+artifacts/             built guard, handover and oracle wasms used by the scripts
 deployments/           the reference testnet run and the playground deployment
 killtests/             the mainnet refused-withdrawal kill test (criterion, scanner, result)
 docs/                  security reviews, screenshots
@@ -263,7 +315,10 @@ directories, on 2026-12-23 and again on 2026-12-27.
 
 Until 28 December this page said we had found no other depositor-side exit.
 That was wrong: we had missed two entries, both named Postern. This is how we
-read their public repos that day, checked again on 29 December.
+read their public repos that day, checked again on 29 December. On 30 December
+we found one more, [Fire Exit](https://github.com/Johnnn3/fire-exit): a Blend
+exit signed in advance, with backup withdrawals of all, half and a quarter. That
+is close to our ladder, so the ladder is not something only we have.
 
 | | Earn Guard | [ROHANROOSWELT/Postern](https://github.com/ROHANROOSWELT/Postern) | [UEddy/Postern](https://github.com/UEddy/Postern) |
 |---|---|---|---|
@@ -271,6 +326,7 @@ read their public repos that day, checked again on 29 December.
 | Where the money sits | your own Blend position | your own position | a Postern vault you deposit into |
 | What you sign | one order per exit | one exit | a deposit into the vault |
 | What sets it off | lent-out share, backstop queue or pool on ice, whichever comes first; the contract re-reads them | the relayer's timing, with an optional "cash below" condition its contract re-checks | 27 on-chain rules, including oracle jumps and code or admin changes |
+| Once the pool is empty | a buyer can take over the deposit ([Handover](#handover-a-way-out-of-an-empty-pool)) | – | – |
 | Partial exits | a ladder of orders | – | staged exits |
 | Minimum payout | **no** | yes | – |
 | Pins the pool's code | **no** | yes | watches for changes |
@@ -282,7 +338,8 @@ read their public repos that day, checked again on 29 December.
 vault watching many protocols, UEddy's covers far more than ours. If you want a
 floor under the payout, ROHANROOSWELT's has one and ours does not. Ours is for
 someone who wants to leave their money where it is in Blend, pick the line
-themselves (utilization, backstop queue or ice), and leave in steps.
+themselves (utilization, backstop queue or ice), and have a way out if they are
+too late.
 
 Other entries work on neighbouring problems: SohamJuneja/parachute (created
 2026-12-17) and DarkFlamerDev/liqward (2026-12-25) protect borrowers from

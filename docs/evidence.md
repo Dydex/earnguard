@@ -91,16 +91,16 @@ waits for borrowers to repay.
 
 <!-- facts:begin mainnet -->
 The live mainnet pool that Varial Earn deposits into, read at mainnet ledger
-[66241086](https://stellar.expert/explorer/public/ledger/66241086) on 2026-12-28 22:29 UTC
+[66272167](https://stellar.expert/explorer/public/ledger/66272167) on 2026-12-30 17:39 UTC
 (`npm run evidence` regenerates this table; `npm run snapshot` prints the same reads):
 
 | [Fixed v2.1](https://stellar.expert/explorer/public/contract/CBAKAZUEJBAFA2DCGBRS2WKJT3FNIMJBHTFL76AY7XMAVEINQNNIQWAO) USDC reserve | value |
 |---|---|
-| supplied | $27.92M |
-| borrowed | $23.80M |
-| free to withdraw | $4.12M |
-| utilization | 85.2% (borrow cap 90%) |
-| backstop queued for withdrawal | 6.4% |
+| supplied | $28.42M |
+| borrowed | $23.81M |
+| free to withdraw | $4.61M |
+| utilization | 83.8% (borrow cap 90%) |
+| backstop queued for withdrawal | 6.2% |
 | pool status | active |
 <!-- facts:end -->
 

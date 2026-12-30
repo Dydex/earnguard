@@ -1,12 +1,13 @@
 # Security reviews
 
-Status, 2026-12-28: **no independent review and no paid audit.** One
-self-review was done. It was a read of the whole contract by the AI coding tool
-that also helped write it, so it can share the author's blind spots.
+Status, 2026-12-30: **no independent review and no paid audit.** Each contract
+had one self-review: a read of the whole contract by the AI coding tool that also
+helped write it, so it can share the author's blind spots.
 
 | Round | Code reviewed | Findings | Fixed | Stated as limits |
 |---|---|---|---|---|
 | Self-review, 2026-12-28 | [lib.rs](../contracts/earn-guard/src/lib.rs), the version that is live on testnet | 6 | 0 | 6 |
+| Self-review, 2026-12-30 | [handover/lib.rs](../contracts/handover/src/lib.rs), [below](#handover) | 7 | 2 | 5 |
 
 ## What the self-review found
 
@@ -22,6 +23,38 @@ the contract has no upgrade function, and each fix changes the order format.
 | 4 | **The pool's code is not pinned.** When you arm, the guard checks that Blend's factory deployed the pool, not which code it runs. | None today: Blend's v2 pool wasm does not import Soroban's code-update function (`update_current_contract_wasm`), so a pool cannot replace its own code. | Limit, for any future factory |
 | 5 | **Dust keeps a policy alive.** The policy clears only when the position is exactly empty, so a ladder that leaves interest behind stays armed. | A little storage rent. Unused orders stay valid until they expire. | Limit |
 | 6 | **The keeper is not paid.** Whoever submits the order pays its fee. | If no one is willing to, nothing happens. | Limit |
+
+## Handover
+
+The review looked for a way to take either side's money, charge a fee nobody
+agreed to, or leave cash in the contract, and found none.
+
+| # | Finding | Status |
+|---|---|---|
+| 1 | A seller with a tiny deposit could lock a buyer's whole lot into an empty pool for a tiny fee. | Fixed before deployment: the buyer signs `min_take` (`a_tiny_seller_cannot_lock_a_buyers_whole_lot`) |
+| 2 | The same account on both sides failed with a confusing host error. | Fixed before deployment: checked first, `BadTerms` (`bad_terms_are_refused`) |
+| 3 | A large lender can empty the pool on purpose, so that a seller counts as stuck. | Limit: costs the seller at most the fee they signed |
+| 4 | The fee is taken on the whole amount, even if the pool could have paid part of it. | Limit |
+| 5 | An order cannot be cancelled before it expires. | Limit: withdraw, or move the cash |
+| 6 | The buyer's cash is not reserved, so an order can fail when it is needed. | Limit |
+| 7 | Very close to 100% lent out (within one ten-millionth of deposits), the contract can say "stuck" when Blend would still pay. | Limit: costs at most the signed fee (`stuck_agrees_with_blend_around_the_edge`) |
+
+| Attack | Result | Proof (test) |
+|---|---|---|
+| Change any term either side signed | refused by Soroban auth | `no_signed_term_can_be_changed` |
+| Use a signature outside `fill` | refused by Soroban auth | `a_signature_is_useless_outside_fill` |
+| Charge more than the seller's limit | refused, `FeeTooHigh` (#2) | `the_seller_never_pays_more_than_they_signed` |
+| Take a fee while Blend would still pay | refused, `NotStuck` (#1) | `no_fee_is_taken_while_blend_still_pays` |
+| Bring too little cash | refused by Blend (1207); nothing changes | `a_lot_that_is_too_small_changes_nothing` |
+| Point it at a fake pool | refused, `UnknownPool` (#5) | `only_pools_from_the_factory` |
+| Leave or create money in rounding | none, for every fee and size tried | `money_is_conserved_for_every_fee_and_size` |
+
+Do its tests notice when it is broken? We broke it by hand in 15 ways (each check
+removed or shifted by one, either signature dropped, the fee doubled or kept) and
+the tests catch all 15. The first try showed one gap: coins sent to the contract
+by mistake could have been paid out unnoticed. The contract was right; we added
+`stray_coins_in_the_contract_are_not_paid_out`. This was a chosen list, not the
+automatic tool used for the guard below.
 
 ## Do the tests notice when the contract is broken?
 

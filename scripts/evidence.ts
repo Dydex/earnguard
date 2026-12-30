@@ -13,6 +13,7 @@
 //   demo.*       the recorded testnet run (deployments/testnet.json, written by npm run demo)
 //   playground.* deployments/playground.json and the live URL
 //   attacks.*    analysis/attacks.json (npm run attack -- --save)
+//   handover.*   deployments/handover.json (npm run handover), analysis/handover.json (npm run handover:check -- --save)
 //   killtest.*   killtests/refused-withdrawals/results/summary.json
 //   fees.*       analysis/fees.json (node scripts/fees.ts)
 //
@@ -107,6 +108,7 @@ if (!offline) {
     put(`wasm.${name}.matches_mainnet`, local === live, `compare wasm.${name}.repo_sha256 and wasm.${name}.mainnet_sha256`);
 }
 put("wasm.guard.sha256", sha256(readFileSync(root("artifacts/earn_guard.wasm"))), "sha256 of artifacts/earn_guard.wasm");
+put("wasm.handover.sha256", sha256(readFileSync(root("artifacts/handover.wasm"))), "sha256 of artifacts/handover.wasm");
 
 // ---------------------------------------------------------------- network limits
 
@@ -116,6 +118,9 @@ put("network.max_entry_ttl_days", Math.round((ttl * 5) / 86_400), "network.max_e
 }
 
 // ---------------------------------------------------------------- tests
+
+const forkTests = ["earn-guard", "handover"].reduce((n, c) => n + (readFileSync(root(`contracts/${c}/tests/mainnet_fork.rs`), "utf8").match(/#\[test\]/g) ?? []).length, 0);
+put("tests.mainnet_fork", forkTests, "#[test] functions in contracts/*/tests/mainnet_fork.rs");
 
 if (!args.includes("--no-tests")) {
   const out = sh("cargo", ["test", "--quiet"]);
@@ -165,6 +170,9 @@ if (!offline) {
     const live = sha256(await retry(`testnet wasm ${label} guard`, () => testnetRpc.getContractWasmByContractId(id)));
     put(`wasm.guard.${label}_matches_repo`, live === guardSha, `sha256 of the code testnet contract ${id} runs (RPC getContractWasmByContractId) vs wasm.guard.sha256`);
   }
+  const hoId = JSON.parse(readFileSync(root("deployments/handover.json"), "utf8")).contracts.handover as string;
+  const hoLive = sha256(await retry("testnet wasm handover", () => testnetRpc.getContractWasmByContractId(hoId)));
+  put("wasm.handover.matches_repo", hoLive === get("wasm.handover.sha256"), `sha256 of the code testnet contract ${hoId} runs vs wasm.handover.sha256`);
 }
 
 // ---------------------------------------------------------------- attacks on signed orders
@@ -174,6 +182,21 @@ const atk = JSON.parse(readFileSync(atkPath, "utf8"));
 if (atk.guard !== pg.contracts.guard) throw new Error("analysis/attacks.json is for another guard: run scripts/attack-targets.ts, then npm run attack -- --save");
 for (const [k, v] of [["total", atk.attacks], ["refused", atk.refused], ["control", atk.control], ["at", atk.at]] as [string, string | number | boolean][]) {
   put(`attacks.${k}`, v, "analysis/attacks.json (npm run attack -- --save: simulations against the live testnet guard)");
+}
+
+// ---------------------------------------------------------------- handover (recorded testnet run, and the cases tried on it)
+
+const ho = JSON.parse(readFileSync(root("deployments/handover.json"), "utf8"));
+const hoSrc = "deployments/handover.json (written by npm run handover)";
+put("handover.at", ho.at, hoSrc);
+put("handover.contract", ho.contracts.handover, `${TESTNET_EXPLORER}/contract/${ho.contracts.handover}`);
+put("handover.pool", ho.contracts.pool, `${TESTNET_EXPLORER}/contract/${ho.contracts.pool}`);
+for (const [k, h] of Object.entries(ho.txs) as [string, string][]) put(`handover.tx.${k}`, h, `${TESTNET_EXPLORER}/tx/${h}`);
+for (const [k, v] of Object.entries(ho.measured) as [string, string | number][]) put(`handover.${k}`, v, hoSrc);
+const hc = JSON.parse(readFileSync(root("analysis/handover.json"), "utf8"));
+if (hc.contract !== ho.contracts.handover) throw new Error("analysis/handover.json is for another contract: run npm run handover:check -- --save");
+for (const [k, v] of [["others", hc.others], ["refused", hc.refused], ["goes_through", hc.handover], ["at", hc.at]] as [string, string | number | boolean][]) {
+  put(`handover.cases.${k}`, v, "analysis/handover.json (npm run handover:check -- --save: simulations against the live testnet contracts)");
 }
 
 // ---------------------------------------------------------------- fees
@@ -299,6 +322,13 @@ const blocks: Record<string, () => string> = {
       `- **What we did not find:** a mainnet victim. We looked for withdrawals Blend refused that February night and found **${get("killtest.stress.refused_1207")} in ${get("killtest.stress.withdraws")}**, and **${get("killtest2.refused_1207")} in ${get("killtest2.withdraws")}** while Varial Earn's pool was dry. Our own kill tests say ${get("killtest.verdict")} ([first](killtests/refused-withdrawals/RESULT.md)) and ${get("killtest2.verdict")} ([second](killtests/varial-pool/RESULT.md)). We claim the mechanism, not a rescue.`,
     ].join("\n"),
 
+  handover: () =>
+    [
+      `- **On testnet:** we emptied a Blend pool down to $${get("handover.cash_left_usdc")}. A ${get("handover.deposit_usdc")} USDCx withdrawal was refused on chain, error ${get("handover.refusal_code")} (${txLink("handover.tx.alice_refused")}). Handed to a buyer, the same depositor kept **${get("handover.depositor_kept_usdc")} USDCx** and the buyer earned ${get("handover.buyer_fee_usdc")} (${txLink("handover.tx.handover")}).`,
+      `- **On a local copy of mainnet's real pool,** drained until Blend refuses: a real $265.43 deposit came out as $262.78 at a 1% fee ([test](contracts/handover/tests/mainnet_fork.rs), [result](killtests/swap-exit/RESULT.md)).`,
+      `- **Misuse:** ${get("handover.cases.refused")} of ${get("handover.cases.others")} other tries with real signed orders were refused by the live contracts with the expected error; the honest handover ${get("handover.cases.goes_through") ? "goes through" : "did **not** go through"} (simulated ${day(get("handover.cases.at"))}).`,
+    ].join("\n"),
+
   glance: () =>
     [
       `All code was written inside the window: first commit \`${get("git.first_commit")}\` on ${get("git.first_commit_date")}, with commits on ${get("git.commit_days")}.`,
@@ -310,7 +340,7 @@ const blocks: Record<string, () => string> = {
     [
       `| To check | Do this |`,
       `|---|---|`,
-      `| It's deployed | guard ${contractLink("playground.guard")} (live app) and ${contractLink("demo.guard")} (recorded run), both running \`artifacts/earn_guard.wasm\` (${["playground", "demo"].every((l) => get(`wasm.guard.${l}_matches_repo`)) ? "hash checked against testnet" : "**hash does not match testnet**"}). CI rebuilds it and compares the bytes |`,
+      `| It's deployed | guard ${contractLink("playground.guard")} (live app) and ${contractLink("demo.guard")} (recorded run), both running \`artifacts/earn_guard.wasm\` (${["playground", "demo"].every((l) => get(`wasm.guard.${l}_matches_repo`)) ? "hash checked against testnet" : "**hash does not match testnet**"}). CI rebuilds it and compares the bytes. Handover: ${contractLink("handover.contract")}, ${get("wasm.handover.matches_repo") ? "hash checked too" : "**hash does not match**"} |`,
       `| Blend's code is the real one | pool, backstop and factory: ${["pool", "backstop", "pool_factory"].filter((n) => get(`wasm.${n}.matches_mainnet`)).length} of 3 hashes match mainnet ([hashes](docs/evidence.md#same-bytes-as-mainnet)) |`,
       `| Arming is cheap | about ${Number(get("fees.live_arm_median_xlm")).toFixed(2)} XLM, the median of the last ${get("fees.live_arm_count")} on the live guard, on testnet. The first person on a new guard also pays its storage rent ([costs](docs/evidence.md#what-it-costs)) |`,
       `| The mechanism fires | keeper exit ${txLink("demo.tx.keeper_exit_alice")} and the twin's refusal ${txLink("demo.tx.bob_withdraw_refused")} |`,
@@ -318,9 +348,9 @@ const blocks: Record<string, () => string> = {
       `| It works with a real wallet | the builder's own Varial wallet armed and signed on the live app, and the hosted keeper sent ${Number(get("wallet.exit1.amount")).toFixed(2)} USDCx back, twice: ${txLink("wallet.exit1.tx")} and ${txLink("wallet.exit2.tx")} (${day(get("wallet.exit1.at"))}, testnet) |`,
       `| It works on mainnet's real state | \`npm run fork\`: Blend's deployed code and real positions, copied from mainnet ledger ${ledgerLink("fork.ledger")}, run locally with the guard ([what happens](docs/evidence.md#the-first-case)) |`,
       `| It keeps working | the [canary workflow](.github/workflows/canary.yml) hands a two-rung order to the live app's keeper, starts a run, and only watches the chain. It starts by itself after every push that passes CI ([first](https://github.com/Dydex/earnguard/actions/runs/52400242367)) and on a schedule GitHub may delay or skip ([first](https://github.com/Dydex/earnguard/actions/runs/52446861584); [every run](https://github.com/Dydex/earnguard/actions/workflows/canary.yml)) |`,
-      `| Tests pass | \`cargo test\` (${get("tests.passed")} tests, one of them the mainnet fork; the trip rule is checked over 14,112 edge combinations). Breaking the contract on purpose in 78 ways: the tests caught 72, and four new tests catch the other 6 ([details](docs/security-reviews.md#do-the-tests-notice-when-the-contract-is-broken)) |`,
+      `| Tests pass | \`cargo test\` (${get("tests.passed")} tests, ${get("tests.mainnet_fork")} of them on a local copy of mainnet; the trip rule is checked over 14,112 edge combinations). Breaking the guard on purpose in 78 ways: the tests caught 72, and four new tests catch the other 6 ([details](docs/security-reviews.md#do-the-tests-notice-when-the-contract-is-broken)) |`,
       `| The evidence reproduces | \`npm run demo\` replays the whole run on testnet; \`npm run evidence\` re-reads mainnet and rewrites these numbers |`,
-      `| What a review found | one self-review, by the AI tool that helped write the code: no way found to take a deposit, six limits written down. Nobody independent has reviewed it ([docs/security-reviews.md](docs/security-reviews.md)) |`,
+      `| What a review found | a self-review of each contract, by the AI tool that helped write the code: no way found to take a deposit, and every limit it found is written down. Nobody independent has reviewed it ([docs/security-reviews.md](docs/security-reviews.md)) |`,
     ].join("\n"),
 
   numbers: () =>
