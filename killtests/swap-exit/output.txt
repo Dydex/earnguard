@@ -1,0 +1,32 @@
+   Compiling earn-guard v0.1.0 (/home/dp/earnguard-swap/contracts/earn-guard)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 5.08s
+     Running tests/swap_exit.rs (/home/dp/earnguard/target/debug/build/earn-guard/1f087fb5d9ba7b28/out/swap_exit-1f087fb5d9ba7b28)
+
+running 3 tests
+test swap_after_a_day_of_interest ... idle 86400s: util 100.2778% supplied 24068284.52 borrowed 24135160.47 cash in pool 214.38
+1 plain withdrawal refused: 1207
+4 half the cash: refused, buyer unchanged
+  extra 0 stroops: Err(Ok(Error(Contract, #1207)))
+  extra 1 stroops: Err(Ok(Error(Contract, #1207)))
+  extra 662071949316 stroops: Err(Ok(Error(Contract, #1207)))
+  extra 668769544764 stroops: Err(Ok(Error(Contract, #1207)))
+2 swap worked with extra 668859544764 stroops: withdrew 268.42 kept 265.73 (position was 268.42), util after 99.9999%
+ok
+test swap_after_a_week_of_interest ... idle 604800s: util 101.8234% supplied 25673364.55 borrowed 26141510.51 cash in pool 214.38
+1 plain withdrawal refused: 1207
+4 half the cash: refused, buyer unchanged
+  extra 0 stroops: Err(Ok(Error(Contract, #1207)))
+  extra 1 stroops: Err(Ok(Error(Contract, #1207)))
+  extra 4634645020414 stroops: Err(Ok(Error(Contract, #1207)))
+  extra 4681469616580 stroops: Err(Ok(Error(Contract, #1207)))
+2 swap worked with extra 4681559616580 stroops: withdrew 286.32 kept 283.45 (position was 286.32), util after 99.9999%
+ok
+test swap_out_of_an_empty_pool ... idle 0s: util 99.9999% supplied 23800771.18 borrowed 23800768.80 cash in pool 214.38
+1 plain withdrawal refused: 1207
+4 half the cash: refused, buyer unchanged
+  extra 0 stroops: Err(Ok(Error(Contract, #1207)))
+2 swap worked with extra 1 stroops: withdrew 265.43 kept 262.78 (position was 265.43), util after 99.9999%
+ok
+
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 19.21s
+
