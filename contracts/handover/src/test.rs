@@ -815,3 +815,17 @@ fn money_is_conserved_for_every_fee_and_size() {
         );
     }
 }
+
+/// Coins someone sent to the contract by mistake go to neither side.
+#[test]
+fn stray_coins_in_the_contract_are_not_paid_out() {
+    let s = setup();
+    s.empty();
+    let stray = 5 * USDC;
+    StellarAssetClient::new(&s.env, &s.usdc.address).mint(&s.handover.address, &stray);
+    let before = s.usdc.balance(&s.alice);
+    let paid = s.fill(&s.sell(), &s.buy()).unwrap();
+    assert!(paid <= 1_000 * USDC, "paid {paid}");
+    assert_eq!(s.usdc.balance(&s.alice), before + paid);
+    assert_eq!(s.usdc.balance(&s.handover.address), stray);
+}
