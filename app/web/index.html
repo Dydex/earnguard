@@ -23,6 +23,7 @@
         <a href="#play">Try it</a>
         <a href="#sign">What you sign</a>
         <a href="#break">Break it</a>
+        <a href="#empty">Empty pool</a>
         <a href="#proof">Proof</a>
         <a href="https://github.com/Dydex/earnguard" target="_blank" rel="noopener">Source</a>
       </div>
@@ -308,6 +309,21 @@
       </div>
       <p class="attack-sum" id="attack-sum" aria-live="polite"></p>
       <ul class="attacks" id="attack-list"></ul>
+    </section>
+
+    <section class="section" id="empty" aria-labelledby="empty-title">
+      <div class="section-head">
+        <div>
+          <p class="eyebrow">Too late to leave?</p>
+          <h2 class="section-title" id="empty-title">The pool is empty. Get out anyway.</h2>
+          <p class="muted">A guard gets you out early. If you are already stuck, a buyer can take over your deposit: their cash goes into the pool, yours comes out, and they earn a fee you set the limit on. This testnet pool really is empty. No wallet, and nothing is spent.</p>
+        </div>
+        <button class="btn primary" id="empty-run" disabled>Try to get out</button>
+      </div>
+      <p class="attack-sum" id="empty-sum" aria-live="polite"></p>
+      <ul class="attacks" id="empty-list"></ul>
+      <p class="muted small" id="empty-record"></p>
+      <p class="muted small">It needs a buyer who has signed an offer and still has the cash, and there is no market of buyers yet. The buyer takes on the pool's risk. If interest has pushed debts above all deposits, the buyer must also pay in that gap.</p>
     </section>
 
     <section class="section" id="proof" aria-labelledby="proof-title">

@@ -138,7 +138,7 @@ export class Chain {
     this.server = new rpc.Server(cfg.rpcUrl);
   }
 
-  async spec(name: "guard" | "pool"): Promise<contract.Spec> {
+  async spec(name: "guard" | "pool" | "handover"): Promise<contract.Spec> {
     let s = this.specs.get(name);
     if (!s) {
       const bytes = new Uint8Array(await (await fetch(`${this.base}/wasm/${name}.wasm`)).arrayBuffer());

@@ -1,7 +1,9 @@
 import { Chain, burnerWallet, explain, freighterAllowed, freighterWallet, type Config, type Wallet } from "./chain.ts";
 import { WITHDRAW_ALL, signExitOrder } from "../../keeper/order.ts";
 import { findExits, handToKeeper } from "../../sdk/index.ts";
-import { cases, runCase, type Targets } from "../attacks.ts";
+import { cases, runCase, type Case, type Targets } from "../attacks.ts";
+import { handoverCases, type HandoverTargets } from "../handover-cases.ts";
+import handoverTargets from "../../deployments/handover-targets.json" with { type: "json" };
 import attackTargets from "../../deployments/attack-targets.json" with { type: "json" };
 import curveJson from "../../analysis/exposure/yieldblox/curve.json" with { type: "json" };
 import { cover, parseAmount } from "../deposit.ts";
@@ -351,11 +353,11 @@ function renderProof() {
       a: `<a href="${REPO}/killtests/refused-withdrawals/RESULT.md" target="_blank" rel="noopener">criterion and result ↗</a>`,
     },
     {
-      k: "When cash is short",
-      v: "a ladder",
-      cls: "",
-      p: "Blend refuses a withdrawal of everything once free cash is below it. Sign the exit in rungs and the guard fires them in turn until you are out.",
-      a: `<a href="${REPO}/contracts/earn-guard/src/test.rs" target="_blank" rel="noopener">ladder test ↗</a>`,
+      k: "When the pool is empty",
+      v: `${fact("handover.depositor_kept_usdc")} of ${fact("handover.deposit_usdc")}`,
+      cls: "safe",
+      p: `USDCx a depositor kept after Blend refused them (${fact("handover.refusal_code")}) and a buyer took over the deposit. The buyer earned ${fact("handover.buyer_fee_usdc")}. Recorded on testnet.`,
+      a: txLink("handover.tx.handover"),
     },
     {
       k: "Mainnet bytes",
@@ -368,7 +370,7 @@ function renderProof() {
       k: "Tests",
       v: `${fact("tests.passed")} passing`,
       cls: "",
-      p: "`cargo test` runs the guard against Blend's real v2 wasm, including the cases where a keeper tries to misuse an order.",
+      p: "`cargo test` runs both contracts against Blend's real v2 wasm, including the cases where someone tries to misuse a signed order.",
       a: `<a href="${REPO}/docs/security-reviews.md" target="_blank" rel="noopener">what the tests cover ↗</a>`,
     },
   ];
@@ -390,6 +392,10 @@ function renderOutcome() {
 }
 
 $("#hero-chips").insertAdjacentHTML("beforeend", `<li>About ${Number(fact("fees.live_arm_median_xlm")).toFixed(2)} XLM to arm on testnet</li>`);
+const link = (k: string, text: string) => `<a href="${factSrc(k)}" target="_blank" rel="noopener">${text} ↗</a>`;
+$("#empty-record").innerHTML =
+  `Recorded on testnet: with ${esc(String(fact("handover.cash_left_usdc")))} USDCx left in the pool, a ${esc(String(fact("handover.deposit_usdc")))} USDCx withdrawal was ` +
+  `${link("handover.tx.alice_refused", "refused")}. Handed to a buyer, the depositor ${link("handover.tx.handover", `kept ${fact("handover.depositor_kept_usdc")}`)}.`;
 renderOutcome();
 renderProof();
 void loadMainnet();
@@ -942,31 +948,40 @@ async function autopilot() {
 
 // ---------------------------------------------------------------- try to break it
 
-const attackList = cases(attackTargets as Targets, guard as any, pool as any, cfg.keeper);
-const attackCount = attackList.filter((c) => c.expect !== null).length;
-
-function renderAttacks() {
-  $("#attack-list").innerHTML = attackList
-    .map(
-      (c) =>
-        `<li class="attack${c.expect === null ? " control" : ""}" data-attack="${c.id}"><div><h3>${esc(c.title)}</h3><p>${esc(c.how)}</p><p class="why" hidden>${esc(c.why)}</p></div><span class="verdict" role="status">not run</span></li>`,
-    )
-    .join("");
+// Both panels work the same way: a list of cases, each simulated against the
+// live testnet contracts when the visitor presses the button.
+interface CasePanel {
+  list: Case[];
+  source: string;
+  items: string;
+  button: string;
+  sum: string;
+  summary: (refused: number, wentThrough: boolean) => string;
 }
 
-async function runAttacks() {
-  const btn = $("#attack-run");
+function renderCases(p: CasePanel) {
+  $(p.items).innerHTML = p.list
+    .map(
+      (c) =>
+        `<li class="attack${c.expect === null ? " control" : ""}" data-case="${c.id}"><div><h3>${esc(c.title)}</h3><p>${esc(c.how)}</p><p class="why" hidden>${esc(c.why)}</p></div><span class="verdict" role="status">not run</span></li>`,
+    )
+    .join("");
+  $(p.button).onclick = () => runCases(p);
+}
+
+async function runCases(p: CasePanel) {
+  const btn = $(p.button);
   if (btn.getAttribute("aria-busy")) return;
   btn.setAttribute("aria-busy", "true");
   let refused = 0;
   let control = false;
-  for (const el of $$(".attack .verdict")) [el.textContent, el.className] = ["asking the chain…", "verdict"];
+  for (const el of $$(`${p.items} .verdict`)) [el.textContent, el.className] = ["asking the chain…", "verdict"];
   await Promise.all(
-    attackList.map(async (c) => {
-      const li = $(`[data-attack="${c.id}"]`);
+    p.list.map(async (c) => {
+      const li = $(`${p.items} [data-case="${c.id}"]`);
       const out = li.querySelector<HTMLElement>(".verdict")!;
       try {
-        const r = await retry(() => runCase(chain.server, cfg.passphrase, cfg.keeper, c));
+        const r = await retry(() => runCase(chain.server, cfg.passphrase, p.source, c));
         if (r.verdict === "refused") refused++;
         if (c.expect === null) control = r.verdict === "paid";
         const good = c.expect === null ? r.verdict === "paid" : r.verdict === "refused";
@@ -980,16 +995,43 @@ async function runAttacks() {
       }
     }),
   );
-  $("#attack-sum").innerHTML =
-    `<b>${refused} of ${attackCount}</b> attacks refused with the expected error. ` +
-    (control ? "The unchanged order goes through." : "The unchanged order did not go through this time, most likely because someone already sent it (it pays its owner).");
+  $(p.sum).innerHTML = p.summary(refused, control);
   btn.removeAttribute("aria-busy");
 }
-renderAttacks();
+
+const attackList = cases(attackTargets as Targets, guard as any, pool as any, cfg.keeper);
+renderCases({
+  list: attackList,
+  source: cfg.keeper,
+  items: "#attack-list",
+  button: "#attack-run",
+  sum: "#attack-sum",
+  summary: (refused, control) =>
+    `<b>${refused} of ${attackList.length - 1}</b> attacks refused with the expected error. ` +
+    (control ? "The unchanged order goes through." : "The unchanged order did not go through this time, most likely because someone already sent it (it pays its owner)."),
+});
+
+// ---------------------------------------------------------------- the pool is empty
+
+const ht = handoverTargets as HandoverTargets;
+const emptyList = handoverCases(
+  ht,
+  { id: ht.handover, spec: await chain.spec("handover") } as any,
+  { id: ht.pool, spec: await chain.spec("pool") } as any,
+  cfg.keeper,
+);
+renderCases({
+  list: emptyList,
+  source: cfg.keeper,
+  items: "#empty-list",
+  button: "#empty-run",
+  sum: "#empty-sum",
+  summary: (refused, through) =>
+    (through ? "<b>The deposit gets out.</b> " : "The handover did not go through this time, most likely because someone already sent these orders (they pay only their owners). ") +
+    `${refused} of ${emptyList.length - 1} other tries refused with the expected error.`,
+});
 
 // ---------------------------------------------------------------- wiring
-
-$("#attack-run").onclick = () => runAttacks();
 
 $("#use-burner").onclick = () => connect("burner");
 $("#use-freighter").onclick = () => connect("freighter");
@@ -1031,7 +1073,7 @@ $("#stale-reload").onclick = () => location.reload();
 document.addEventListener("visibilitychange", () => document.visibilityState === "visible" && checkDeployment());
 setInterval(checkDeployment, 30_000);
 
-for (const id of ["#use-burner", "#use-freighter", "#autopilot", "#nav-connect", "#attack-run"]) $<HTMLButtonElement>(id).disabled = false;
+for (const id of ["#use-burner", "#use-freighter", "#autopilot", "#nav-connect", "#attack-run", "#empty-run"]) $<HTMLButtonElement>(id).disabled = false;
 // Returning visitors pick up where they left off: a burner key from this
 // browser, or Freighter if it has already allowed this site (no popup).
 const lastWallet = localStorage.getItem(WALLET_KEY) ?? (localStorage.getItem("earnguard.burner") ? "burner" : "none");

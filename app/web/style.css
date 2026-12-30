@@ -345,6 +345,9 @@ input[type="range"]:disabled { opacity: 0.5; }
 .verdict code { font-weight: 400; font-size: 11.5px; color: var(--muted); }
 .verdict.safe { color: var(--safe); }
 .verdict.hot { color: var(--hot); }
+#empty-list { grid-template-columns: repeat(6, 1fr); margin-bottom: 14px; }
+#empty-list .attack { grid-column: span 2; }
+#empty-list .attack:nth-child(-n + 2), #empty-list .attack:nth-last-child(-n + 2) { grid-column: span 3; }
 .attack-sum { min-height: 1.6em; margin: 0 0 14px; font-size: 15px; color: #c3cad4; }
 .attack-sum b { color: var(--safe); }
 
@@ -388,6 +391,8 @@ input[type="range"]:disabled { opacity: 0.5; }
   .hero { grid-template-columns: 1fr; gap: 36px; padding-top: 36px; }
   .console, .sign-grid { grid-template-columns: 1fr; }
   .proof, .attacks { grid-template-columns: 1fr 1fr; }
+  #empty-list { grid-template-columns: 1fr 1fr; }
+  #empty-list .attack:nth-child(n) { grid-column: auto; }
 }
 @media (max-width: 680px) {
   .nav-links { display: none; }
@@ -395,7 +400,7 @@ input[type="range"]:disabled { opacity: 0.5; }
   .nav { gap: 12px; }
   .nav .pill.net { display: none; }
   .nav-wallet { margin-left: auto; }
-  .beats, .proof, .attacks { grid-template-columns: 1fr; }
+  .beats, .proof, .attacks, #empty-list { grid-template-columns: 1fr; }
   .step { grid-template-columns: 30px 1fr; }
   .step .btn { grid-column: 2; justify-self: start; }
   .buckets { grid-template-columns: 1fr 28px 1fr; }
