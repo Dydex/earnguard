@@ -30,6 +30,8 @@ export interface Case {
   /** Text the chain's answer must contain; null for the honest control. */
   expect: string | null;
   op: xdr.Operation;
+  /** Who sends it, when that matters: a plain withdrawal comes from its owner. */
+  source?: string;
 }
 
 export interface Outcome {
@@ -130,7 +132,7 @@ export function cases(t: Targets, guard: Bound, pool: Bound, attacker: string): 
 const errorOf = (text: string) => /Error\([A-Za-z]+, #?\w+\)/.exec(text)?.[0] ?? text.split("\n")[0].slice(0, 160);
 
 export async function runCase(server: rpc.Server, passphrase: string, source: string, c: Case): Promise<Outcome> {
-  const tx = new TransactionBuilder(new Account(source, "0"), { fee: BASE_FEE, networkPassphrase: passphrase })
+  const tx = new TransactionBuilder(new Account(c.source ?? source, "0"), { fee: BASE_FEE, networkPassphrase: passphrase })
     .addOperation(c.op)
     .setTimeout(60)
     .build();

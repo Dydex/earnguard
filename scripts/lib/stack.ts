@@ -32,6 +32,7 @@ export const WASM = {
   comet: root("vendor/blend-v2/comet.wasm"),
   guard: root("artifacts/earn_guard.wasm"),
   oracle: root("artifacts/demo_oracle.wasm"),
+  handover: root("artifacts/handover.wasm"),
 };
 
 export const SCALAR_7 = 10_000_000n;
@@ -126,6 +127,8 @@ export interface StackOptions {
   /** Add a deployer-issued $1 collateral asset (COLLx) so a borrower can
    * drain a large pool without friendbot-sized XLM. */
   issuedCollateral?: boolean;
+  /** Changes to the USDCx reserve's config. */
+  usdcReserve?: Partial<typeof RESERVE.usdc>;
 }
 
 export async function deployStack(
@@ -251,7 +254,7 @@ export async function deployStack(
   log(`pool     ${pool.id}`);
 
   const reserves: [string, object][] = [
-    [usdc, RESERVE.usdc],
+    [usdc, { ...RESERVE.usdc, ...opts.usdcReserve }],
     [xlm, RESERVE.xlm],
   ];
   if (coll) reserves.push([coll, { ...RESERVE.xlm, index: 2 }]);

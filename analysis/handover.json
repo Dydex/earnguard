@@ -1,0 +1,59 @@
+{
+  "at": "2026-12-30T17:19:11.849Z",
+  "contract": "CAMGBOOHCDK5MSXS5FTBSEXLU7K2AYRN6BFMSYDYTYNXDZQX446BCJ5X",
+  "others": 9,
+  "refused": 9,
+  "handover": true,
+  "cases": [
+    {
+      "id": "plain",
+      "verdict": "refused",
+      "chain": "Error(Contract, #1207)"
+    },
+    {
+      "id": "handover",
+      "verdict": "paid",
+      "chain": "simulation succeeded"
+    },
+    {
+      "id": "greedy",
+      "verdict": "refused",
+      "chain": "Error(Contract, #2)"
+    },
+    {
+      "id": "raise",
+      "verdict": "refused",
+      "chain": "Error(Auth, InvalidAction)"
+    },
+    {
+      "id": "steal-exit",
+      "verdict": "refused",
+      "chain": "Error(Auth, InvalidAction)"
+    },
+    {
+      "id": "steal-cash",
+      "verdict": "refused",
+      "chain": "Error(Auth, InvalidAction)"
+    },
+    {
+      "id": "short",
+      "verdict": "refused",
+      "chain": "Error(Contract, #1207)"
+    },
+    {
+      "id": "tiny",
+      "verdict": "refused",
+      "chain": "Error(Contract, #3)"
+    },
+    {
+      "id": "liquid",
+      "verdict": "refused",
+      "chain": "Error(Contract, #1)"
+    },
+    {
+      "id": "replay",
+      "verdict": "refused",
+      "chain": "Error(Auth, ExistingValue)"
+    }
+  ]
+}

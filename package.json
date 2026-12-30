@@ -6,12 +6,14 @@
     "node": ">=22.18"
   },
   "scripts": {
-    "build:contracts": "cargo build --target wasm32v1-none --release && cp target/wasm32v1-none/release/earn_guard.wasm target/wasm32v1-none/release/demo_oracle.wasm artifacts/",
+    "build:contracts": "cargo build --target wasm32v1-none --release && cp target/wasm32v1-none/release/earn_guard.wasm target/wasm32v1-none/release/demo_oracle.wasm target/wasm32v1-none/release/handover.wasm artifacts/",
     "deploy:testnet": "node scripts/deploy-testnet.ts",
     "demo": "node scripts/demo.ts",
     "keeper": "node keeper/keeper.ts",
     "canary": "node scripts/canary.ts",
     "attack": "node scripts/attack.ts",
+    "handover": "node scripts/handover-testnet.ts",
+    "handover:check": "node scripts/handover-check.ts",
     "test:app": "node --test app/watch.test.ts app/replay.test.ts app/deposit.test.ts",
     "typecheck": "tsc -p .",
     "snapshot": "node scripts/mainnet-snapshot.ts",

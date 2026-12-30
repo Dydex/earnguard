@@ -1,0 +1,32 @@
+{
+  "network": "testnet",
+  "at": "2026-12-30T17:18:47.443Z",
+  "contracts": {
+    "handover": "CAMGBOOHCDK5MSXS5FTBSEXLU7K2AYRN6BFMSYDYTYNXDZQX446BCJ5X",
+    "pool": "CACZA2LYCZ43IZNCOH5EVFSXELIMUTQHHSY36YBJOWKGI2AYQJ4NB33F",
+    "poolFactory": "CAGQUCFOZCNYIGNDGBD5QZWOVYXNW7K3W4AI3PZQY4HXHKVMKIAQJBBV",
+    "usdc": "CCSKZQBYRY5VXSWCY7D6CR4ZZA5YPYBWK3SYQVBT3JJ3FH5AU45XUKT3"
+  },
+  "accounts": {
+    "depositor": "GADNEX5X3XWUNPYIAVC5D5HKF5LPBSBZJ2GQBUJTFGEAQPRZSNPAGKO2",
+    "buyer": "GCGSQLCZ66H6TWLN6ER3XCSCOBU6RRMXQTAZHFC32T5ILFRXMK5BHTQY",
+    "matcher": "GC3IUYR7GDGHCA6NB4MAECS4IVSIOINMH6TBBKEANQ2QV4AVQ4QVOO57"
+  },
+  "measured": {
+    "deposit_usdc": "50.00",
+    "cash_left_usdc": "0.01",
+    "refusal_code": 1207,
+    "depositor_kept_usdc": "49.50",
+    "buyer_fee_usdc": "0.50",
+    "network_fee_xlm": "0.1744"
+  },
+  "txs": {
+    "handover_deploy": "afad6e4c656cc2782346ff59a3568a4a4f33647221863b213e4f1c9763b6b18b",
+    "alice_deposit": "db9aadc827ad4e8c9c613e3097ceb4e577e5573ec3d1a7d1a0264fc399e85018",
+    "borrow": "de29e127412337ec4aa30e23912a2c3d88508674c8701e3f549a8e46a409e451",
+    "lender_empties": "5fbb6fc496a4fbc60a7e1e2fa1937280a869c730f4373c5953b54b928984676a",
+    "alice_refused": "bb67b7626ce6e58b89432d61f803beb2099a33e004de86ebe574107478855f12",
+    "handover": "b1944cbf86e3cc41df03ee64912811d29bc773b3cd6e2d5d7e905e5d3310cf48",
+    "lender_empties_again": "7ec73d99be7d02a1e2810fa1870025f267ad1bcbb595df6fe9fd70ee3b685745"
+  }
+}
