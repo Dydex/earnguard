@@ -12,15 +12,17 @@ jobs:
       - uses: Swatinem/rust-cache@v2
       - run: cargo clippy --all-targets -- -D warnings
       - run: cargo test
-      - name: rebuilt guard wasm matches artifacts/
-        # artifacts/earn_guard.wasm embeds one soroban-sdk panic location under
+      - name: rebuilt contract wasms match artifacts/
+        # The wasms embed soroban-sdk panic locations under
         # the CARGO_HOME it was built in (/home/dp/.cargo). Mapping this runner's
         # CARGO_HOME to the same prefix makes the rebuild byte-comparable.
         run: |
           RUSTFLAGS="--remap-path-prefix=${CARGO_HOME:-$HOME/.cargo}=/home/dp/.cargo" \
-            cargo build --target wasm32v1-none --release -p earn-guard
-          sha256sum target/wasm32v1-none/release/earn_guard.wasm artifacts/earn_guard.wasm
-          cmp target/wasm32v1-none/release/earn_guard.wasm artifacts/earn_guard.wasm
+            cargo build --target wasm32v1-none --release -p earn-guard -p handover
+          for f in earn_guard handover; do
+            sha256sum target/wasm32v1-none/release/$f.wasm artifacts/$f.wasm
+            cmp target/wasm32v1-none/release/$f.wasm artifacts/$f.wasm
+          done
   app:
     runs-on: ubuntu-latest
     steps:
