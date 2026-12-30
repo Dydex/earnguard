@@ -1,0 +1,19 @@
+[package]
+name = "handover"
+version = "0.1.0"
+edition = "2021"
+license = "MIT"
+description = "A buyer takes over a Blend deposit when the pool has no cash to pay it out"
+publish = false
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+doctest = false
+
+[dependencies]
+soroban-sdk = { workspace = true }
+blend-contract-sdk = { workspace = true }
+
+[dev-dependencies]
+soroban-sdk = { workspace = true, features = ["testutils"] }
+blend-contract-sdk = { workspace = true, features = ["testutils"] }
