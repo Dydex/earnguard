@@ -1,10 +1,17 @@
+//! Handover on a local copy of mainnet's Fixed v2.1 USDC reserve, after it has
+//! been drained until Blend refuses. Same fixture as the guard's fork test
+//! (../../earn-guard/tests/mainnet_fork.rs). Authorization is mocked here; the
+//! signatures are checked in src/test.rs and on testnet.
+//! Criterion and result: killtests/swap-exit/.
+
 #![allow(dead_code)]
 use std::{collections::BTreeMap, rc::Rc};
 
 use blend_contract_sdk::pool;
-use earn_guard::{REQUEST_WITHDRAW, REQUEST_WITHDRAW_COLLATERAL, WITHDRAW_ALL};
+use handover::{
+    Buy, Handover, HandoverClient, Sell, REQUEST_WITHDRAW, REQUEST_WITHDRAW_COLLATERAL,
+};
 use soroban_sdk::{
-    contract, contractimpl,
     testutils::{
         EnvTestConfig, HostError, Ledger as _, LedgerInfo, SnapshotSource, SnapshotSourceInput,
     },
@@ -13,9 +20,14 @@ use soroban_sdk::{
     Address, Env, Error,
 };
 
+/// "Everything": Blend caps a withdrawal at the balance.
+const WITHDRAW_ALL: i128 = i64::MAX as i128;
 const USD: i128 = 10_000_000;
 const BLEND_INVALID_UTIL_RATE: u32 = 1207;
-const FIXTURE: &str = include_str!("fixtures/mainnet-fixed.txt");
+const FIXTURE: &str = include_str!("../../earn-guard/tests/fixtures/mainnet-fixed.txt");
+/// Circle's USDC issuer account, also from mainnet (scripts/fork-issuer.ts).
+/// The token reads its flags when a new contract first receives USDC.
+const ISSUER: &str = include_str!("fixtures/usdc-issuer.txt");
 
 struct Entries(BTreeMap<LedgerKey, (Rc<LedgerEntry>, Option<u32>)>);
 
@@ -76,7 +88,7 @@ fn load() -> Fixture {
     let mut lines = FIXTURE.lines();
     let head = lines.next().unwrap();
     let mut entries = BTreeMap::new();
-    for line in lines {
+    for line in lines.chain(ISSUER.lines()) {
         let p: std::vec::Vec<&str> = line.split(' ').collect();
         let key = LedgerKey::from_xdr_base64(p[0], Limits::none()).unwrap();
         let entry = LedgerEntry {
@@ -137,64 +149,6 @@ fn dollars(v: i128) -> String {
     format!("{}.{:02}", v / USD, (v % USD) / 100_000)
 }
 
-/// The smallest contract that does the swap. Not the final design.
-#[contract]
-struct Swap;
-
-#[contractimpl]
-impl Swap {
-    /// Buyer supplies `pay_in`, seller withdraws everything, seller pays the fee.
-    pub fn fill(
-        e: Env,
-        pool: Address,
-        asset: Address,
-        buyer: Address,
-        seller: Address,
-        pay_in: i128,
-        collateral: bool,
-        fee_bps: i128,
-    ) -> i128 {
-        buyer.require_auth();
-        seller.require_auth();
-        let p = pool::Client::new(&e, &pool);
-        let t = token::Client::new(&e, &asset);
-        p.submit(
-            &buyer,
-            &buyer,
-            &buyer,
-            &vec![
-                &e,
-                pool::Request {
-                    address: asset.clone(),
-                    amount: pay_in,
-                    request_type: 2,
-                },
-            ],
-        );
-        let before = t.balance(&seller);
-        p.submit(
-            &seller,
-            &seller,
-            &seller,
-            &vec![
-                &e,
-                pool::Request {
-                    address: asset.clone(),
-                    amount: WITHDRAW_ALL,
-                    request_type: if collateral {
-                        REQUEST_WITHDRAW_COLLATERAL
-                    } else {
-                        REQUEST_WITHDRAW
-                    },
-                },
-            ],
-        );
-        let out = t.balance(&seller) - before;
-        t.transfer(&seller, &buyer, &(out * fee_bps / 10_000));
-        out
-    }
-}
-
 fn util(p: &pool::Client, a: &Address) -> (i128, i128, i128) {
     let r = p.get_reserve(a);
     let s = r.data.b_supply * r.data.b_rate / 1_000_000_000_000;
@@ -229,8 +183,8 @@ fn run(idle_secs: u64) {
     let (big, twin) = (addr(&f.large.address), addr(&f.twin.address));
     let p = pool::Client::new(&e, &pool_id);
     let usdc = token::Client::new(&e, &usdc_id);
-    let swap_id = e.register(Swap, ());
-    let swap = SwapClient::new(&e, &swap_id);
+    let swap_id = e.register(Handover, (addr(&f.pool_factory),));
+    let swap = HandoverClient::new(&e, &swap_id);
     let refused = Error::from_contract_error(BLEND_INVALID_UTIL_RATE);
 
     // Drain until even one stroop-sized step is refused.
@@ -270,11 +224,18 @@ fn run(idle_secs: u64) {
     let r = swap.try_fill(
         &pool_id,
         &usdc_id,
-        &big,
-        &twin,
-        &(f.twin.usdc / 2),
-        &f.twin.collateral,
-        &100,
+        &Sell {
+            seller: twin.clone(),
+            amount: WITHDRAW_ALL,
+            collateral: f.twin.collateral,
+            max_fee_bps: 100,
+        },
+        &Buy {
+            buyer: big.clone(),
+            lot: f.twin.usdc / 2,
+            min_take: 0,
+            fee_bps: 100,
+        },
     );
     assert!(r.is_err());
     assert_eq!(
@@ -293,20 +254,34 @@ fn run(idle_secs: u64) {
     // At or under 100% one extra stroop is enough. Above it, the buyer must
     // also cover what borrowers owe beyond all deposits.
     let gap = (b0 - s0).max(0);
-    for extra in [0, 1, gap * 99 / 100, gap + USD, gap + 10 * USD, gap + 100 * USD] {
+    for extra in [
+        0,
+        1,
+        gap * 99 / 100,
+        gap + USD,
+        gap + 10 * USD,
+        gap + 100 * USD,
+    ] {
         match swap.try_fill(
             &pool_id,
             &usdc_id,
-            &big,
-            &twin,
-            &(value + extra),
-            &f.twin.collateral,
-            &100,
+            &Sell {
+                seller: twin.clone(),
+                amount: WITHDRAW_ALL,
+                collateral: f.twin.collateral,
+                max_fee_bps: 100,
+            },
+            &Buy {
+                buyer: big.clone(),
+                lot: value + extra,
+                min_take: 0,
+                fee_bps: 100,
+            },
         ) {
             Ok(Ok(out)) => {
                 let got = usdc.balance(&twin) - before;
                 let left = p.get_positions(&twin);
-                println!("2 swap worked with extra {} stroops: withdrew {} kept {} (position was {}), util after {:.4}%",
+                println!("2 swap worked with extra {} stroops: seller kept {} ({} by balance) (position was {}), util after {:.4}%",
                     extra, dollars(out), dollars(got), dollars(value), util(&p, &usdc_id).0 as f64 / 1e4);
                 assert!((got - value * 99 / 100).abs() <= USD / 100);
                 assert_eq!(
@@ -326,14 +301,14 @@ fn run(idle_secs: u64) {
 }
 
 #[test]
-fn swap_out_of_an_empty_pool() {
+fn mainnet_fork_out_of_an_empty_pool() {
     run(0)
 }
 #[test]
-fn swap_after_a_day_of_interest() {
+fn mainnet_fork_after_a_day_of_interest() {
     run(86_400)
 }
 #[test]
-fn swap_after_a_week_of_interest() {
+fn mainnet_fork_after_a_week_of_interest() {
     run(7 * 86_400)
 }
