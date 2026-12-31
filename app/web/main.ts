@@ -27,6 +27,8 @@ const api = async (path: string, body?: unknown) => {
   return j;
 };
 const REPO = "https://github.com/Dydex/earnguard/blob/main";
+let moved = false;
+for (const e of ["wheel", "touchmove", "keydown", "pointerdown"]) addEventListener(e, () => (moved = true), { once: true, passive: true });
 
 interface Fact {
   key: string;
@@ -1125,8 +1127,8 @@ async function buy() {
   }
 }
 
+$("#buyer").hidden = !cfg.market;
 if (cfg.market) {
-  $("#buyer").hidden = false;
   lotInput.oninput = feeInput.oninput = renderOffer;
   $<HTMLFormElement>("#buy-form").onsubmit = (e) => {
     e.preventDefault();
@@ -1179,6 +1181,13 @@ document.addEventListener("visibilitychange", () => document.visibilityState ===
 setInterval(checkDeployment, 30_000);
 
 for (const id of ["#use-burner", "#use-freighter", "#autopilot", "#nav-connect", "#attack-run", "#empty-run", "#buy-run"]) $<HTMLButtonElement>(id).disabled = false;
+// A link such as /#buyer: the lists above it have filled in since the browser
+// jumped there, so go to it again unless the visitor has moved already. Two
+// frames later, or the browser's own correction for the new lists adds to it.
+if (/^#[\w-]+$/.test(location.hash)) {
+  const jump = () => !moved && document.querySelector(location.hash)?.scrollIntoView({ behavior: "instant" });
+  requestAnimationFrame(() => requestAnimationFrame(jump));
+}
 // Returning visitors pick up where they left off: a burner key from this
 // browser, or Freighter if it has already allowed this site (no popup).
 const lastWallet = localStorage.getItem(WALLET_KEY) ?? (localStorage.getItem("earnguard.burner") ? "burner" : "none");
