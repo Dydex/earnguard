@@ -17,6 +17,7 @@ import {
   type Transaction,
 } from "@stellar/stellar-sdk";
 import { withHeadroom } from "../../keeper/headroom.ts";
+import { retryDropped } from "../../keeper/retry.ts";
 
 export interface Config {
   rpcUrl: string;
@@ -139,6 +140,7 @@ export class Chain {
     this.cfg = cfg;
     this.base = base;
     this.server = new rpc.Server(cfg.rpcUrl);
+    retryDropped(this.server, 4); // one dropped request must not stop Autopilot
   }
 
   async spec(name: "guard" | "pool" | "handover"): Promise<contract.Spec> {

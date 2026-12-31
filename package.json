@@ -16,7 +16,7 @@
     "market": "node scripts/market-testnet.ts",
     "offer": "node scripts/offer.ts",
     "handover:check": "node scripts/handover-check.ts",
-    "test:app": "node --test app/watch.test.ts app/replay.test.ts app/deposit.test.ts app/market.test.ts keeper/headroom.test.ts",
+    "test:app": "node --test app/watch.test.ts app/replay.test.ts app/deposit.test.ts app/market.test.ts keeper/headroom.test.ts keeper/retry.test.ts",
     "typecheck": "tsc -p .",
     "snapshot": "node scripts/mainnet-snapshot.ts",
     "fork:snapshot": "node scripts/fork-snapshot.ts",

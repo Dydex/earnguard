@@ -5,6 +5,7 @@ import { setDefaultAutoSelectFamilyAttemptTimeout } from "node:net";
 import { fileURLToPath } from "node:url";
 import { readFileSync } from "node:fs";
 import { Networks, Operation, TransactionBuilder, BASE_FEE, contract, rpc } from "@stellar/stellar-sdk";
+import { retryDropped } from "../../keeper/retry.ts";
 
 setDefaultAutoSelectFamilyAttemptTimeout(3000);
 
@@ -25,6 +26,7 @@ const poolSpec = contract.Spec.fromWasm(wasm("pool.wasm"));
 const backstopSpec = contract.Spec.fromWasm(wasm("backstop.wasm"));
 const factorySpec = contract.Spec.fromWasm(wasm("pool_factory.wasm"));
 const server = new rpc.Server(MAINNET.rpcUrl);
+retryDropped(server, 3);
 
 // Public RPCs behind load balancers occasionally answer from a node that is
 // out of sync; retry once before giving up.

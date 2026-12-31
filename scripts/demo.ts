@@ -16,10 +16,12 @@
 
 import { mkdirSync, writeFileSync } from "node:fs";
 import { Keypair } from "@stellar/stellar-sdk";
-import { TESTNET, balance, fund, invoke, read, send, server, call, prepare, submitRecorded, TxFailed, tx } from "./lib/net.ts";
+import { TESTNET, balance, fund, invoke, read, send, server, call, prepare, retryDropped, submitRecorded, TxFailed, tx } from "./lib/net.ts";
 import { createUsers, deployStack, usd, type Stack } from "./lib/stack.ts";
 import { WITHDRAW_ALL, signExitOrder } from "../keeper/order.ts";
 import { explain, tryOrder } from "../keeper/keeper.ts";
+
+retryDropped(5); // a dropped connection should not end the run
 
 const REQ = { supply: 0, withdraw: 1, supplyCollateral: 2, withdrawCollateral: 3, borrow: 4 };
 const fmt = (stroops: bigint) => (Number(stroops) / 1e7).toFixed(2);

@@ -7,11 +7,12 @@
 
 import { readFileSync, writeFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
-import { TESTNET, bind, server } from "./lib/net.ts";
+import { TESTNET, bind, retryDropped, server } from "./lib/net.ts";
 import { WASM } from "./lib/stack.ts";
 import { runCase } from "../app/attacks.ts";
 import { handoverCases, type HandoverTargets } from "../app/handover-cases.ts";
 
+retryDropped(5);
 const root = (p: string) => fileURLToPath(new URL(`../${p}`, import.meta.url));
 const t = JSON.parse(readFileSync(root("deployments/handover-targets.json"), "utf8")) as HandoverTargets;
 const matcher = JSON.parse(readFileSync(root("deployments/handover.json"), "utf8")).accounts.matcher as string;

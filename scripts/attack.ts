@@ -7,10 +7,11 @@
 
 import { readFileSync, writeFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
-import { TESTNET, bind, server } from "./lib/net.ts";
+import { TESTNET, bind, retryDropped, server } from "./lib/net.ts";
 import { WASM } from "./lib/stack.ts";
 import { cases, runCase, type Targets } from "../app/attacks.ts";
 
+retryDropped(5);
 const root = (p: string) => fileURLToPath(new URL(`../${p}`, import.meta.url));
 const t = JSON.parse(readFileSync(root("deployments/attack-targets.json"), "utf8")) as Targets;
 const attacker = JSON.parse(readFileSync(root("deployments/playground.json"), "utf8")).deployer as string;
