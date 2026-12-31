@@ -15,6 +15,7 @@
 import type { IncomingMessage, ServerResponse } from "node:http";
 import { QueueClient } from "@vercel/queue";
 import deployment from "../deployments/playground.json" with { type: "json" };
+import market from "../deployments/market.json" with { type: "json" };
 import type { Deployment } from "../scripts/lib/stack.ts";
 import { playground } from "./core.ts";
 import type { Dispatch, Job } from "./watch.ts";
@@ -44,6 +45,7 @@ const getApp = () =>
       deployer: need("EG_DEPLOYER_SECRET"),
       borrower: need("EG_BORROWER_SECRET"),
       keeper: need("EG_KEEPER_SECRET"),
+      market: market.contracts,
     },
     dispatch,
   ));

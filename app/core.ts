@@ -7,16 +7,19 @@
 // hosted keeper watches the pool for them from then on (app/watch.ts), with
 // the page open or closed. POST /api/keeper tries one order once, without
 // holding it. The guard contract decides whether an exit may happen, so a
-// caller can at most make the keeper pay a testnet fee.
+// caller can at most make the keeper pay a testnet fee. POST /api/offer
+// matches a visitor's buy offer in the empty pool (app/market.ts).
 
 import { createHash } from "node:crypto";
 import type { IncomingMessage, ServerResponse } from "node:http";
 import { Keypair, Operation, StrKey } from "@stellar/stellar-sdk";
-import { TESTNET, balance, fund, invoke, loadAccount, read, send, server } from "../scripts/lib/net.ts";
+import { TESTNET, balance, errorText, fund, invoke, loadAccount, read, retryDropped, send, server } from "../scripts/lib/net.ts";
 import { attach, type Deployment } from "../scripts/lib/stack.ts";
 import { mainnetDeposit, mainnetSnapshot, type Snapshot } from "../scripts/lib/mainnet.ts";
 import { tryOrder, type TickResult } from "../keeper/keeper.ts";
 import { entryOf, type ExitOrder } from "../keeper/order.ts";
+import { HttpError } from "./http.ts";
+import { MAX_FEE_BPS, MAX_LOT, MIN_LOT, market, type MarketDeployment } from "./market.ts";
 import { nextDelay, stepOrders, type Dispatch, type Job } from "./watch.ts";
 
 export interface State {
@@ -24,6 +27,8 @@ export interface State {
   deployer: string;
   borrower: string;
   keeper: string;
+  /** The empty pool behind "Be the buyer". Left out, that panel is hidden. */
+  market?: MarketDeployment;
 }
 
 const REQ = { borrow: 4, repay: 5 };
@@ -32,14 +37,6 @@ const CALM_BPS = 5000;
 const HOT_BPS = 8500;
 const CALM_AFTER_SECONDS = 240; // a run is left on this long, then the shared pool goes back to calm
 const MAX_RUNGS = 5;
-
-export class HttpError extends Error {
-  status: number;
-  constructor(status: number, message: string) {
-    super(message);
-    this.status = status;
-  }
-}
 
 export function describe(r: TickResult): string {
   switch (r.status) {
@@ -56,7 +53,9 @@ export function describe(r: TickResult): string {
   }
 }
 
-const isBadSeq = (e: unknown) => /txBadSeq|tx_bad_seq/i.test(String((e as Error)?.message ?? e));
+const isBadSeq = (e: unknown) => /txBadSeq|tx_bad_seq/i.test(errorText(e));
+
+retryDropped(3);
 
 export function playground(state: State, dispatch: Dispatch) {
   const deployer = Keypair.fromSecret(state.deployer);
@@ -217,6 +216,12 @@ export function playground(state: State, dispatch: Dispatch) {
     };
   }
 
+  const stuck = state.market ? market(state.market, state.deployer, keeper, serial) : null;
+  function needMarket() {
+    if (!stuck) throw new HttpError(404, "no empty pool on this deployment");
+    return stuck;
+  }
+
   let mainnetCache: { at: number; s: Snapshot } | null = null;
   async function mainnet() {
     if (!mainnetCache || Date.now() - mainnetCache.at > 30_000) {
@@ -242,6 +247,7 @@ export function playground(state: State, dispatch: Dispatch) {
     contracts: state.d.contracts,
     assets: state.d.assets,
     keeper: keeper.publicKey(),
+    market: state.market && { ...state.market, maxFeeBps: MAX_FEE_BPS, minLot: MIN_LOT, maxLot: MAX_LOT },
   };
 
   /** Handles /api/*. Returns false for any other path. */
@@ -257,6 +263,8 @@ export function playground(state: State, dispatch: Dispatch) {
       if (p === "/api/keeper" && !post) return json(res, 200, { keeper: keeper.publicKey() });
       if (p === "/api/keeper" && post) return json(res, 200, await keep((await body(req)).order));
       if (p === "/api/orders" && post) return json(res, 200, await hold((await body(req)).orders));
+      if (p === "/api/market") return json(res, 200, await needMarket().book());
+      if (p === "/api/offer" && post) return json(res, 200, await needMarket().match((await body(req)).order));
       if (p === "/api/faucet" && post) return json(res, 200, await faucet(String((await body(req)).address)));
       if (p === "/api/stress" && post) {
         const hash = await stress(Number((await body(req)).utilBps));
@@ -265,7 +273,7 @@ export function playground(state: State, dispatch: Dispatch) {
       throw new HttpError(404, "not found");
     } catch (e) {
       const status = e instanceof HttpError ? e.status : 500;
-      const message = e instanceof Error ? e.message.split("\n")[0] : String(e);
+      const message = errorText(e);
       if (status === 500) console.error(`${req.method} ${p}: ${message}`);
       return json(res, status, { error: message });
     }

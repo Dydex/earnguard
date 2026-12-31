@@ -77,7 +77,9 @@ const dispatch: Dispatch = async (job, delaySeconds) => {
     });
   setTimeout(attempt, delaySeconds * 1000);
 };
-const app = playground(state, dispatch);
+// The empty pool belongs to the published playground; a fresh local stack has none.
+const market = JSON.parse(readFileSync(here("../deployments/market.json"), "utf8")).contracts;
+const app = playground({ ...state, market: market.poolFactory === state.d.contracts.poolFactory ? market : undefined }, dispatch);
 
 const MIME: Record<string, string> = {
   ".html": "text/html",
