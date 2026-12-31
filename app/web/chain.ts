@@ -16,6 +16,7 @@ import {
   Address,
   type Transaction,
 } from "@stellar/stellar-sdk";
+import { withHeadroom } from "../../keeper/headroom.ts";
 
 export interface Config {
   rpcUrl: string;
@@ -189,7 +190,7 @@ export class Chain {
       .build();
     const sim = await this.server.simulateTransaction(tx);
     if (rpc.Api.isSimulationError(sim)) throw new Error(explain(sim.error));
-    tx = rpc.assembleTransaction(tx, sim).build();
+    tx = rpc.assembleTransaction(tx, withHeadroom(sim)).build();
     return this.finish(w, tx);
   }
 

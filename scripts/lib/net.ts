@@ -20,6 +20,7 @@ import {
   xdr,
   type Transaction,
 } from "@stellar/stellar-sdk";
+import { withHeadroom } from "../../keeper/headroom.ts";
 
 // Node gives each address family 250 ms before trying the next; slow links
 // then fail to reach the RPC at all while curl succeeds.
@@ -173,7 +174,7 @@ export async function send(
     if (rpc.Api.isSimulationError(sim)) {
       throw new TxFailed(`simulation failed: ${sim.error}`, sim);
     }
-    tx = rpc.assembleTransaction(tx, sim).build();
+    tx = rpc.assembleTransaction(tx, withHeadroom(sim)).build();
   }
   tx.sign(source, ...(opts.extraSigners ?? []));
   return submit(tx);
@@ -195,7 +196,7 @@ export async function prepare(source: Keypair, op: xdr.Operation, validForSecond
     .build();
   const sim = await server.simulateTransaction(tx);
   if (rpc.Api.isSimulationError(sim)) throw new TxFailed(`simulation failed: ${sim.error}`, sim);
-  tx = rpc.assembleTransaction(tx, sim).build();
+  tx = rpc.assembleTransaction(tx, withHeadroom(sim)).build();
   tx.sign(source);
   return tx;
 }

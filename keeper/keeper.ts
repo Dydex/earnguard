@@ -14,6 +14,7 @@
 import { readdirSync, readFileSync, renameSync, mkdirSync } from "node:fs";
 import { join } from "node:path";
 import { Keypair, Operation, TransactionBuilder, BASE_FEE, rpc } from "@stellar/stellar-sdk";
+import { withHeadroom } from "./headroom.ts";
 import { TESTNET, bind, fund, loadAccount, read, server, submit, TxFailed, type Bound } from "../scripts/lib/net.ts";
 import { WASM } from "../scripts/lib/stack.ts";
 import { entryOf, exitArgs, type ExitOrder } from "./order.ts";
@@ -92,7 +93,7 @@ export async function tryOrder(keeper: Keypair, order: ExitOrder): Promise<TickR
   if (rpc.Api.isSimulationError(sim)) {
     return { order, status: "tripped-but-failed", reason, error: explain(sim.error) };
   }
-  tx = rpc.assembleTransaction(tx, sim).build();
+  tx = rpc.assembleTransaction(tx, withHeadroom(sim)).build();
   tx.sign(keeper);
   try {
     const sent = await submit(tx);
