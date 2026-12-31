@@ -99,8 +99,10 @@ upgrade function, and keeps nothing between transactions.
 
 ### Limits of a handover
 
-- **It needs a buyer.** There is no market of buyers yet, and no place to post
-  offers. What is built is the contract and the signed orders.
+- **It needs a buyer.** There is no market of buyers yet, and no public list of
+  offers. What is built is the contract, the signed orders, and a testnet page
+  that matches a visitor's offer with one seller at once
+  ([below](#be-the-buyer)). An offer that does not match is refused, not kept.
 - **Interest adds a gap.** If a pool stays empty, debts grow past all deposits
   together, and Blend refuses every withdrawal until that gap is covered for the
   whole pool. On a copy of mainnet's $24M reserve the buyer would need about
@@ -121,6 +123,26 @@ upgrade function, and keeps nothing between transactions.
   useless by withdrawing, a buyer by moving the cash. Sign short expiries.
 - **Blend must accept the buyer's deposit.** If it refuses new deposits (for
   example at the supply cap), there is no handover.
+
+### Be the buyer
+
+[The page](https://earnguard.vercel.app/#buyer) lets a visitor take the buyer's
+side on testnet ([app/market.ts](../app/market.ts)).
+
+1. The browser signs `Buy` with the visitor's key: 10 to 100 USDCx, a fee of 0
+   to 5%, and a minimum of 99% of the cash put in. It expires after about ten
+   minutes.
+2. The server signs a `Sell` for the same amount as our test depositor, who
+   accepts a fee of at most 2%.
+3. The keeper submits both in one `fill` and pays the network fee. The server
+   cannot change the visitor's terms: the contract checks the signature.
+
+The pool ([deployments/market.json](../deployments/market.json)) is one more pool
+from the playground's own factory, lent out until 0.05 USDCx was left. The
+buyer's cash leaves with the seller, so it is as empty after a sale as before. If
+someone pays cash in, the depositor withdraws it before the next sale.
+`npm run offer` does the same from a terminal and also tries an offer that asks
+too much, one changed after signing, and one used twice; all three must be refused.
 
 ## Contract interface
 
@@ -183,7 +205,8 @@ returns `is_pool(Fixed v2.1) = true`. The guard is not deployed on mainnet.
 | Prices | – | an admin-set SEP-40 demo oracle ([contracts/demo-oracle](../contracts/demo-oracle)); never for real funds |
 | Borrower demand | real Blend borrows and repays | one demo borrower moved by the stress buttons |
 | Keeper | real transactions, real fees | one hosted keeper, ours, or your own with `npm run keeper`; no keeper network |
-| Handover | real contract, real signatures and transactions, on its own testnet pool | buyer and seller are both our test accounts; no outside buyer exists yet |
+| Handover | real contract, real signatures and transactions, on its own testnet pool | buyer and seller are both our test accounts |
+| Be the buyer | real signature by the visitor, real transaction, real empty testnet pool | the seller is our test account and the money is test money; no real buyer has used it on mainnet |
 | Mainnet numbers | live reads of the Fixed v2.1 pool | – |
 
 ## The live app and its keeper
@@ -269,6 +292,7 @@ demo price feed and Earn Guard. Then:
 | [keeper/order.ts](../keeper/order.ts) | building and signing an exit order by hand (simulation can't produce it: the call reverts while the pool is calm) |
 | [keeper/keeper.ts](../keeper/keeper.ts) | the keeper: `node keeper/keeper.ts <orders-dir>` |
 | [contracts/handover](../contracts/handover/src/lib.rs), [keeper/handover.ts](../keeper/handover.ts) | the handover contract, and signing its two orders |
+| [app/market.ts](../app/market.ts), [scripts/market-testnet.ts](../scripts/market-testnet.ts), [scripts/offer.ts](../scripts/offer.ts) | the hosted match behind "Be the buyer"; the script that made its pool; the same visit from a terminal |
 | [scripts/handover-testnet.ts](../scripts/handover-testnet.ts), [app/handover-cases.ts](../app/handover-cases.ts) | the recorded testnet handover; the cases the live app and `npm run handover:check` try |
 | [scripts/lib/stack.ts](../scripts/lib/stack.ts) | deploying Blend v2 on testnet from the wasms |
 | [scripts/mainnet-snapshot.ts](../scripts/mainnet-snapshot.ts) | the live mainnet check |

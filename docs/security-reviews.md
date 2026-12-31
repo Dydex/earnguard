@@ -56,6 +56,20 @@ by mistake could have been paid out unnoticed. The contract was right; we added
 `stray_coins_in_the_contract_are_not_paid_out`. This was a chosen list, not the
 automatic tool used for the guard below.
 
+### The hosted matcher ("Be the buyer")
+
+[app/market.ts](../app/market.ts) signs for a testnet account with its own key, so
+we looked at what a stranger can make it do. It runs on testnet only.
+
+| Attempt | Result |
+|---|---|
+| Ask a higher fee, or change an offer after signing it | refused by the contract (`npm run offer` tries both on the live site) |
+| Send the same offer twice | refused: the signature works once (`npm run offer`) |
+| Pay cash into the pool so nothing counts as stuck | the depositor withdraws it before the next sale |
+| Two offers at the same moment | both matched, one after the other |
+| Malformed, oversized or foreign offers | refused before any network call ([test](../app/market.test.ts)) |
+| Buy many times to use up the test deposit | possible, 100 test USDCx at a time; the page then says "sold out" |
+
 ## Do the tests notice when the contract is broken?
 
 [cargo-mutants](https://mutants.rs) makes one small change to the contract at a

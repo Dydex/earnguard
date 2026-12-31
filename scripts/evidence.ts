@@ -13,6 +13,7 @@
 //   demo.*       the recorded testnet run (deployments/testnet.json, written by npm run demo)
 //   playground.* deployments/playground.json and the live URL
 //   attacks.*    analysis/attacks.json (npm run attack -- --save)
+//   market.*     deployments/market.json (npm run market), the empty pool behind "Be the buyer"
 //   handover.*   deployments/handover.json (npm run handover), analysis/handover.json (npm run handover:check -- --save)
 //   killtest.*   killtests/refused-withdrawals/results/summary.json
 //   fees.*       analysis/fees.json (node scripts/fees.ts)
@@ -163,6 +164,10 @@ put("playground.url", LIVE_URL, LIVE_URL);
 put("playground.guard", pg.contracts.guard, `${TESTNET_EXPLORER}/contract/${pg.contracts.guard}`);
 put("playground.pool", pg.contracts.pool, `${TESTNET_EXPLORER}/contract/${pg.contracts.pool}`);
 
+const mk = JSON.parse(readFileSync(root("deployments/market.json"), "utf8"));
+put("market.handover", mk.contracts.handover, `${TESTNET_EXPLORER}/contract/${mk.contracts.handover}`);
+put("market.pool", mk.contracts.pool, `${TESTNET_EXPLORER}/contract/${mk.contracts.pool}`);
+
 // The deployed guards run the repo's artifact: compare the bytes testnet serves.
 if (!offline) {
   const guardSha = String(get("wasm.guard.sha256"));
@@ -172,6 +177,9 @@ if (!offline) {
   }
   const hoId = JSON.parse(readFileSync(root("deployments/handover.json"), "utf8")).contracts.handover as string;
   const hoLive = sha256(await retry("testnet wasm handover", () => testnetRpc.getContractWasmByContractId(hoId)));
+  const mkId = mk.contracts.handover as string;
+  const mkLive = sha256(await retry("testnet wasm market", () => testnetRpc.getContractWasmByContractId(mkId)));
+  put("wasm.handover.market_matches_repo", mkLive === get("wasm.handover.sha256"), `sha256 of the code testnet contract ${mkId} runs vs wasm.handover.sha256`);
   put("wasm.handover.matches_repo", hoLive === get("wasm.handover.sha256"), `sha256 of the code testnet contract ${hoId} runs vs wasm.handover.sha256`);
 }
 
@@ -340,7 +348,7 @@ const blocks: Record<string, () => string> = {
     [
       `| To check | Do this |`,
       `|---|---|`,
-      `| It's deployed | guard ${contractLink("playground.guard")} (live app) and ${contractLink("demo.guard")} (recorded run), both running \`artifacts/earn_guard.wasm\` (${["playground", "demo"].every((l) => get(`wasm.guard.${l}_matches_repo`)) ? "hash checked against testnet" : "**hash does not match testnet**"}). CI rebuilds it and compares the bytes. Handover: ${contractLink("handover.contract")}, ${get("wasm.handover.matches_repo") ? "hash checked too" : "**hash does not match**"} |`,
+      `| It's deployed | guard ${contractLink("playground.guard")} (live app) and ${contractLink("demo.guard")} (recorded run), both running \`artifacts/earn_guard.wasm\` (${["playground", "demo"].every((l) => get(`wasm.guard.${l}_matches_repo`)) ? "hash checked against testnet" : "**hash does not match testnet**"}). CI rebuilds it and compares the bytes. Handover: ${contractLink("market.handover")} (live app) and ${contractLink("handover.contract")} (recorded run), ${get("wasm.handover.matches_repo") && get("wasm.handover.market_matches_repo") ? "hashes checked too" : "**hash does not match**"} |`,
       `| Blend's code is the real one | pool, backstop and factory: ${["pool", "backstop", "pool_factory"].filter((n) => get(`wasm.${n}.matches_mainnet`)).length} of 3 hashes match mainnet ([hashes](docs/evidence.md#same-bytes-as-mainnet)) |`,
       `| Arming is cheap | about ${Number(get("fees.live_arm_median_xlm")).toFixed(2)} XLM, the median of the last ${get("fees.live_arm_count")} on the live guard, on testnet. The first person on a new guard also pays its storage rent ([costs](docs/evidence.md#what-it-costs)) |`,
       `| The mechanism fires | keeper exit ${txLink("demo.tx.keeper_exit_alice")} and the twin's refusal ${txLink("demo.tx.bob_withdraw_refused")} |`,
