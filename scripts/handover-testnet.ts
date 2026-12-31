@@ -12,29 +12,13 @@
 import { writeFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { Keypair } from "@stellar/stellar-sdk";
-import { TESTNET, balance, bind, call, deploy, fund, invoke, prepare, read, send, server, submitRecorded, tx } from "./lib/net.ts";
+import { TESTNET, balance, bind, call, deploy, fund, invoke, prepare, read, retryDropped, send, server, submitRecorded, tx } from "./lib/net.ts";
 import { WASM, createUsers, deployStack, usd } from "./lib/stack.ts";
 import { WITHDRAW_ALL } from "../keeper/order.ts";
 import { fillOperation, signBuy, signSell, type BuyTerms, type SellTerms } from "../keeper/handover.ts";
 import type { HandoverTargets } from "../app/handover-cases.ts";
 
-// A dropped connection should not end a five-minute run. All of these are safe
-// to repeat: the same signed transaction can only land once.
-const dropped = /fetch failed|socket|network|timeout|ECONN|ETIMEDOUT|EAI_AGAIN|ENOTFOUND|status code (429|5\d\d)/i;
-for (const name of ["_getTransaction", "getTransaction", "sendTransaction", "simulateTransaction", "getLatestLedger", "getLedgerEntries", "_getLedgerEntries"]) {
-  const raw = (server as any)[name];
-  if (typeof raw !== "function") continue;
-  (server as any)[name] = async (...a: unknown[]) => {
-    for (let i = 0; ; i++) {
-      try {
-        return await raw.apply(server, a);
-      } catch (e: any) {
-        if (i >= 6 || !dropped.test(`${e?.code} ${e?.message ?? e}`)) throw e;
-        await new Promise((r) => setTimeout(r, 1_000 * (i + 1)));
-      }
-    }
-  };
-}
+retryDropped(7); // a dropped connection should not end a five-minute run
 
 const root = (p: string) => fileURLToPath(new URL(`../${p}`, import.meta.url));
 const fmt = (stroops: bigint) => (Number(stroops) / 1e7).toFixed(2);

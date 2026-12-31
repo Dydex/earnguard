@@ -240,39 +240,16 @@ export async function deployStack(
   ).hash;
   log(`oracle   ${oracle.id} (demo feed: USDCx $1.00, XLM $0.25)`);
 
-  const poolDeploy = await invoke<string>(deployer, factory, "deploy", {
-    admin: me,
-    name: "EarnGuardDemo",
-    salt: randomBytes(32),
-    oracle: oracle.id,
-    backstop_take_rate: 1_000_000,
-    max_positions: 4,
-    min_collateral: 1n * SCALAR_7,
-  });
-  txs.pool_deploy = poolDeploy.hash;
-  const pool = bind(poolDeploy.value, WASM.pool);
-  log(`pool     ${pool.id}`);
-
   const reserves: [string, object][] = [
     [usdc, { ...RESERVE.usdc, ...opts.usdcReserve }],
     [xlm, RESERVE.xlm],
   ];
   if (coll) reserves.push([coll, { ...RESERVE.xlm, index: 2 }]);
-  for (const [asset, metadata] of reserves) {
-    await invoke(deployer, pool, "queue_set_reserve", { asset, metadata });
-    await invoke(deployer, pool, "set_reserve", { asset });
-  }
-
   const backstop = bind(backstopId, WASM.backstop);
-  txs.backstop_deposit = (
-    await invoke(deployer, backstop, "deposit", {
-      from: me,
-      pool_address: pool.id,
-      amount: 50_000n * SCALAR_7,
-    })
-  ).hash;
-  await invoke(deployer, pool, "set_status", { pool_status: 3 });
-  txs.pool_activate = (await invoke(deployer, pool, "update_status")).hash;
+  const created = await createPool(deployer, { factory, backstop, oracle: oracle.id, name: "EarnGuardDemo", reserves });
+  const { pool } = created;
+  Object.assign(txs, created.txs);
+  log(`pool     ${pool.id}`);
 
   // The guard is bound to this deployment's backstop and factory forever.
   const guardD = await deploy(deployer, WASM.guard, { backstop: backstopId, pool_factory: factoryId });
@@ -297,6 +274,37 @@ export async function deployStack(
     txs,
   };
   return { d, deployer, usdcAsset, pool, guard, backstop, oracle };
+}
+
+/** Deploy a pool from a Blend pool factory, back it, and switch it on. The
+ * deployer must hold 50,000 backstop tokens. */
+export async function createPool(
+  deployer: Keypair,
+  p: { factory: Bound; backstop: Bound; oracle: string; name: string; reserves: [string, object][] },
+): Promise<{ pool: Bound; txs: Record<string, string> }> {
+  const me = deployer.publicKey();
+  const txs: Record<string, string> = {};
+  const made = await invoke<string>(deployer, p.factory, "deploy", {
+    admin: me,
+    name: p.name,
+    salt: randomBytes(32),
+    oracle: p.oracle,
+    backstop_take_rate: 1_000_000,
+    max_positions: 4,
+    min_collateral: 1n * SCALAR_7,
+  });
+  txs.pool_deploy = made.hash;
+  const pool = bind(made.value, WASM.pool);
+  for (const [asset, metadata] of p.reserves) {
+    await invoke(deployer, pool, "queue_set_reserve", { asset, metadata });
+    await invoke(deployer, pool, "set_reserve", { asset });
+  }
+  txs.backstop_deposit = (
+    await invoke(deployer, p.backstop, "deposit", { from: me, pool_address: pool.id, amount: 50_000n * SCALAR_7 })
+  ).hash;
+  await invoke(deployer, pool, "set_status", { pool_status: 3 });
+  txs.pool_activate = (await invoke(deployer, pool, "update_status")).hash;
+  return { pool, txs };
 }
 
 const sendOp = (source: Keypair, op: xdr.Operation) => send(source, op);

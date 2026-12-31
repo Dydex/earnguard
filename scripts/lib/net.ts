@@ -34,6 +34,37 @@ export const TESTNET = {
 
 export const server = new rpc.Server(TESTNET.rpcUrl);
 
+/** One line about anything thrown. The RPC client throws its server's error
+ * as a plain `{ code, message }` object, not an Error. */
+export function errorText(e: unknown): string {
+  const m = (e as { message?: unknown } | null)?.message;
+  return (typeof m === "string" ? m : typeof e === "string" ? e : (JSON.stringify(e) ?? String(e))).split("\n")[0];
+}
+
+const DROPPED = /fetch failed|socket|network|timeout|timed out|ECONN|EAI_AGAIN|ENOTFOUND|status code (429|5\d\d)|-32603/i;
+
+/**
+ * Ask again when the public RPC drops a request or answers with an internal
+ * error (-32603). All of these are safe to repeat: the same signed
+ * transaction can only land once.
+ */
+export function retryDropped(tries: number, s: rpc.Server = server): void {
+  for (const name of ["_getTransaction", "getTransaction", "sendTransaction", "simulateTransaction", "getLatestLedger", "getLedgerEntries", "_getLedgerEntries"]) {
+    const raw = (s as any)[name];
+    if (typeof raw !== "function") continue;
+    (s as any)[name] = async (...a: unknown[]) => {
+      for (let i = 1; ; i++) {
+        try {
+          return await raw.apply(s, a);
+        } catch (e: any) {
+          if (i >= tries || !DROPPED.test(`${e?.code} ${errorText(e)}`)) throw e;
+          await new Promise((r) => setTimeout(r, 1_000 * i));
+        }
+      }
+    };
+  }
+}
+
 // ---------------------------------------------------------------- specs
 
 const specCache = new Map<string, contract.Spec>();
