@@ -41,10 +41,11 @@ export function errorText(e: unknown): string {
   return (typeof m === "string" ? m : typeof e === "string" ? e : (JSON.stringify(e) ?? String(e))).split("\n")[0];
 }
 
-const DROPPED = /fetch failed|socket|network|timeout|timed out|ECONN|EAI_AGAIN|ENOTFOUND|status code (429|5\d\d)|-32603/i;
+const DROPPED = /fetch failed|socket|network|timeout|timed out|ECONN|EAI_AGAIN|ENOTFOUND|status code (429|5\d\d)|-32603|queue full|retry later/i;
 
 /**
- * Ask again when the public RPC drops a request or answers with an internal
+ * Ask again when the public RPC drops a request, is too busy ("preflight queue
+ * full; retry later"), or answers with an internal
  * error (-32603). All of these are safe to repeat: the same signed
  * transaction can only land once.
  */
