@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import type { TickResult } from "../keeper/keeper.ts";
 import type { ExitOrder } from "../keeper/order.ts";
-import { nextDelay, stepOrders } from "./watch.ts";
+import { calmIn, nextDelay, stepOrders } from "./watch.ts";
 
 const order = (n: number) => ({ collateral: String(n) }) as ExitOrder;
 const ladder = [order(1), order(2), order(3)];
@@ -51,4 +51,14 @@ test("checks are 10 s apart at first and never more than 15 minutes apart", () =
     assert.ok(d >= last && d <= 900);
     last = d;
   }
+});
+
+test("a hot pool goes back to calm only once it has been left alone", () => {
+  assert.equal(calmIn([{ latestLedger: 1048, movedAtLedger: 1000 }], 240), 0);
+  assert.equal(calmIn([{ latestLedger: 1010, movedAtLedger: 1000 }], 240), 190);
+});
+
+test("one lagging read does not hide a newer run", () => {
+  const stale = { latestLedger: 1099, movedAtLedger: 900 };
+  assert.equal(calmIn([stale, { latestLedger: 1100, movedAtLedger: 1100 }, stale], 240), 240);
 });

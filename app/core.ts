@@ -10,9 +10,9 @@
 // caller can at most make the keeper pay a testnet fee. POST /api/offer
 // matches a visitor's buy offer in the empty pool (app/market.ts).
 
-import { createHash } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 import type { IncomingMessage, ServerResponse } from "node:http";
-import { Keypair, Operation, StrKey } from "@stellar/stellar-sdk";
+import { Keypair, Operation, StrKey, xdr } from "@stellar/stellar-sdk";
 import { TESTNET, balance, errorText, fund, invoke, loadAccount, read, retryDropped, send, server } from "../scripts/lib/net.ts";
 import { attach, type Deployment } from "../scripts/lib/stack.ts";
 import { mainnetDeposit, mainnetSnapshot, type Snapshot } from "../scripts/lib/mainnet.ts";
@@ -20,7 +20,7 @@ import { tryOrder, type TickResult } from "../keeper/keeper.ts";
 import { entryOf, type ExitOrder } from "../keeper/order.ts";
 import { HttpError } from "./http.ts";
 import { MAX_FEE_BPS, MAX_LOT, MIN_LOT, market, type MarketDeployment } from "./market.ts";
-import { nextDelay, stepOrders, type Dispatch, type Job } from "./watch.ts";
+import { calmIn, nextDelay, stepOrders, type Dispatch, type Job } from "./watch.ts";
 
 export interface State {
   d: Deployment;
@@ -102,6 +102,12 @@ export function playground(state: State, dispatch: Dispatch) {
   async function stress(targetBps: number) {
     const t = Math.max(0, Math.min(MAX_STRESS_BPS, Math.round(targetBps)));
     const b = borrower.publicKey();
+    // The pool is shared, so a run does not stay on for the next visitor. The
+    // reset is queued before the move: an error after it cannot lose the reset.
+    if (t >= HOT_BPS)
+      await dispatch({ kind: "calm", id: `calm-${randomUUID()}`, hop: 0 }, CALM_AFTER_SECONDS + 15).catch((e) =>
+        console.error(`calm reset not queued: ${(e as Error).message}`),
+      );
     const res = await serial(borrower, async (): Promise<{ hash: string } | null> => {
       // Read inside the queue so two clicks never compute from the same state.
       const { supplied, borrowed } = await poolState();
@@ -113,22 +119,20 @@ export function playground(state: State, dispatch: Dispatch) {
           : { address: state.d.assets.usdc, amount: -delta, request_type: REQ.repay };
       return invoke(borrower, stack.pool, "submit", { from: b, spender: b, to: b, requests: [request] });
     });
-    // The pool is shared, so a run does not stay on for the next visitor.
-    if (t >= HOT_BPS) {
-      const seq = await borrowerSeq();
-      await dispatch({ kind: "calm", id: `calm-${seq}`, hop: 0, borrowerSeq: String(seq) }, CALM_AFTER_SECONDS).catch((e) =>
-        console.error(`calm reset not queued: ${(e as Error).message}`),
-      );
-    }
     return res?.hash ?? null;
   }
 
-  /** The borrower account's sequence number: it grows with every move of the
-   * pool. A lagging RPC node can answer with an older one, so take the
-   * highest of a few reads. */
-  async function borrowerSeq(): Promise<bigint> {
-    const reads = await Promise.all([0, 1, 2].map(() => loadAccount(borrower.publicKey())));
-    return reads.map((a) => BigInt(a.sequenceNumber())).reduce((a, b) => (a > b ? a : b));
+  /** When the pool was last moved: only a move changes the borrower account. */
+  async function lastMoves() {
+    const key = xdr.LedgerKey.account(new xdr.LedgerKeyAccount({ accountId: borrower.xdrPublicKey() }));
+    return Promise.all(
+      [0, 1, 2].map(async () => {
+        const r = await server.getLedgerEntries(key);
+        const movedAtLedger = r.entries[0]?.lastModifiedLedgerSeq;
+        if (movedAtLedger === undefined) throw new Error("the borrower account could not be read");
+        return { latestLedger: r.latestLedger, movedAtLedger };
+      }),
+    );
   }
 
   async function faucet(address: string) {
@@ -193,7 +197,9 @@ export function playground(state: State, dispatch: Dispatch) {
   /** One step of a queued job. Throwing makes the queue deliver it again. */
   async function work(job: Job): Promise<void> {
     if (job.kind === "calm") {
-      if ((await borrowerSeq()) > BigInt(job.borrowerSeq)) return; // someone moved the pool since; their own reset follows
+      if ((await poolState()).utilBps < HOT_BPS - 100) return; // already calm
+      const wait = calmIn(await lastMoves(), CALM_AFTER_SECONDS);
+      if (wait > 0) return dispatch({ ...job, hop: job.hop + 1 }, wait);
       await stress(CALM_BPS);
       return;
     }

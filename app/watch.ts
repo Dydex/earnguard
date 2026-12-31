@@ -15,8 +15,8 @@ import type { TickResult } from "../keeper/keeper.ts";
 
 export type Job =
   | { kind: "watch"; id: string; since: number; hop: number; orders: ExitOrder[] }
-  /** Set the shared demo pool back to calm, unless someone moved it since. */
-  | { kind: "calm"; id: string; hop: number; borrowerSeq: string };
+  /** Set the shared demo pool back to calm once it has been left alone. */
+  | { kind: "calm"; id: string; hop: number };
 
 /** Queue a job. The same (id, hop) must be accepted at most once. */
 export type Dispatch = (job: Job, delaySeconds: number) => Promise<void>;
@@ -29,6 +29,17 @@ export function nextDelay(heldSeconds: number): number {
   if (heldSeconds < 2 * 3600) return 60;
   if (heldSeconds < 24 * 3600) return 5 * 60;
   return 15 * 60;
+}
+
+const LEDGER_SECONDS = 5;
+
+/** Seconds until a hot pool goes back to calm, 0 for now. A job that finds a
+ * newer run waits for it instead of giving up, so one lost job cannot leave
+ * the pool hot. Takes the newest of several reads, since an RPC node can lag. */
+export function calmIn(reads: { latestLedger: number; movedAtLedger: number }[], after: number): number {
+  const latest = Math.max(...reads.map((r) => r.latestLedger));
+  const moved = Math.max(...reads.map((r) => r.movedAtLedger));
+  return Math.max(0, after - (latest - moved) * LEDGER_SECONDS);
 }
 
 /** Try the orders in turn. Returns the ones still worth holding. A rung whose

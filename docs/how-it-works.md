@@ -235,8 +235,8 @@ chain, not from the server. The server never sees your key: deposits, policies
 and exit orders are signed in the browser. `npm run keeper` runs a keeper of
 your own over a folder of orders.
 
-The pool is shared. A run is set back to calm after about four minutes, unless
-someone has moved the pool since.
+The pool is shared. A run is set back to calm once nobody has moved the pool for
+about four minutes.
 
 On first start the local server deploys its own Blend stack and keeps the
 deployer, borrower and keeper keys in `.playground/state.json`. These are
