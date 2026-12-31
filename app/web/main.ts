@@ -457,6 +457,8 @@ interface ExitRecord {
   total?: number; // USDCx out across a ladder's rungs
   count?: number; // transactions in that total
   hashes?: string[];
+  lineBps?: number; // the visitor's line, and what the pool had reached
+  utilBps?: number;
 }
 const scope = (kind: string, user: string) => `earnguard.${kind}.${user}.${cfg.contracts.guard}`;
 const loadJson = <T>(k: string, d: T): T => {
@@ -517,7 +519,7 @@ async function watchTick(line: number | undefined) {
   const exits = await findExits(chain.server, guard.id, user, pool.id, ledger);
   for (const x of exits.filter((e) => !seen.includes(e.hash))) {
     const n = (loadExit(user)?.hashes?.length ?? 0) + 1;
-    const text = `${rungs > 1 ? `rung ${n} of ${rungs}: ` : ""}exited ${usd(x.amountOut)} USDCx to you at ${(x.utilBps / 100).toFixed(1)}% utilization`;
+    const text = `${rungs > 1 ? `rung ${n} of ${rungs}: ` : ""}exited ${usd(x.amountOut)} USDCx to you with ${(x.utilBps / 100).toFixed(1)}% of the pool lent out`;
     const prev = loadExit(user);
     const rec: ExitRecord = {
       at: x.at,
@@ -526,6 +528,10 @@ async function watchTick(line: number | undefined) {
       total: (prev?.total ?? 0) + Number(x.amountOut) / 1e7,
       count: n,
       hashes: [...(prev?.hashes ?? []), x.hash],
+      // The guard forgets the policy once the deposit is out, so this is the
+      // line kept when it was armed.
+      lineBps: loadJson<number | undefined>(scope("line", user), undefined),
+      utilBps: x.utilBps,
     };
     localStorage.setItem(scope("exit", user), JSON.stringify(rec));
     note(user, text, x.hash);
@@ -598,6 +604,18 @@ const nextStep = (m: Me | null) => STEPS.find((s) => !doneSteps(m)[s]);
 const stepButton = (s: Step) => $<HTMLButtonElement>(`[data-step="${s}"] > button`);
 const tripTarget = () => ((armedThreshold ?? 9000) < 9200 ? 9200 : 9400);
 
+/** Tell the visitor before they arm that the shared pool is already past the
+ * line they picked: the exit would leave as soon as they sign it. */
+function renderLineWarning(arming: boolean) {
+  const line = Number($<HTMLInputElement>("#t-util").value);
+  const el = $("#line-warn");
+  el.hidden = !arming || poolUtil < line * 100;
+  if (!el.hidden)
+    el.innerHTML =
+      `<b>The pool is already past this line.</b> ${(poolUtil / 100).toFixed(1)}% is lent out and your line is ${line}%, so your exit would leave as soon as you sign it. ` +
+      `${autopiloting ? "Autopilot calms the pool before it signs." : "To watch a run from the start, press <b>Calm</b> first."}`;
+}
+
 function renderSteps(m: Me | null) {
   const done = doneSteps(m);
   const current = wallet ? nextStep(m) : undefined;
@@ -618,10 +636,11 @@ function renderSteps(m: Me | null) {
     }
   }
   for (const id of ["#t-util", "#t-q4w", "#t-ice"]) $<HTMLInputElement>(id).disabled = current !== "arm" || busy || autopiloting;
+  renderLineWarning(current === "arm");
 
   const exit = wallet ? loadExit(wallet.address) : null;
   const hint = $("#hint");
-  if (!wallet) hint.innerHTML = "Start with a burner key, or press <b>Autopilot</b> to run every step for you.";
+  if (!wallet) hint.innerHTML = "Start with a burner key (a throwaway test wallet), or press <b>Autopilot</b> to run every step for you.";
   else if (current) hint.innerHTML = `Next: <b>${NEXT[current]}</b>`;
   else if (poolUtil < (armedThreshold ?? 0)) {
     const t = tripTarget();
@@ -649,8 +668,13 @@ function renderMoney(m: Me | null) {
   if (out && exit) {
     const amount = exit.total ? exit.total.toFixed(2) : /exited ([\d.]+) USDCx/.exec(exit.text)?.[1];
     const n = exit.count ?? 1;
+    // Only when the line is what tripped: the backstop or ice can do it too.
+    const why =
+      exit.lineBps !== undefined && exit.utilBps !== undefined && exit.utilBps >= exit.lineBps
+        ? `Your line was ${exit.lineBps / 100}%. The pool reached ${(exit.utilBps / 100).toFixed(1)}%, so we got you out. `
+        : "";
     banner.innerHTML =
-      `<b>You're out.</b> ${amount ? `${amount} USDCx` : "Your deposit"} went back to your wallet in ` +
+      `<b>You're out.</b> ${why}${amount ? `${amount} USDCx` : "Your deposit"} went back to your wallet in ` +
       (n > 1 ? `${n} transactions, one per rung of your ladder, submitted by the keeper, who also paid the fees.` : `one transaction, submitted by the keeper, who also paid the fee.`) +
       `${exit.hash ? ` <a href="${cfg.explorer}/tx/${exit.hash}" target="_blank" rel="noopener">view exit ↗</a>` : ""}`;
     if (wasHidden) {
@@ -792,6 +816,7 @@ const actions: Record<Step, () => Promise<string | void>> = {
       pool: pool.id,
       policy: { asset: cfg.assets.usdc, max_util_bps: util, max_q4w_bps: q4w, exit_on_ice: $<HTMLInputElement>("#t-ice").checked },
     });
+    localStorage.setItem(scope("line", w.address), String(util));
     localStorage.removeItem(scope("order", w.address));
     return r.hash;
   },
@@ -856,7 +881,7 @@ function renderWallet() {
   $("#wallet-info").innerHTML = wallet
     ? `<b>${short(wallet.address)}</b> · ${kind === "burner" ? "burner key in this browser, testnet only" : "Varial / Freighter"} · ` +
       `<a href="${cfg.explorer}/account/${wallet.address}" target="_blank" rel="noopener">account ↗</a>`
-    : "A burner key is created in this browser and never leaves it.";
+    : "A burner key is a throwaway test wallet. It is created in this browser and never leaves it.";
   $("#use-burner").classList.toggle("ghost", kind !== "burner");
   $("#use-freighter").classList.toggle("ghost", kind !== "freighter");
   if (cfg.market) renderOffer();
@@ -932,6 +957,15 @@ async function autopilot() {
     for (let i = 0; i < STEPS.length + 2; i++) {
       const s = nextStep(await retry(me));
       if (!s) break;
+      // The pool is shared, so an earlier visitor's run may still be on. The
+      // exit would then leave the moment it is signed, before there is a run
+      // to watch. Calm the pool first, as late as possible.
+      if (s === "sign") {
+        const [now, mine] = await Promise.all([retry(() => api("/api/pool")), retry(me)]);
+        if (now.utilBps >= Number(mine?.policy?.max_util_bps ?? 9000)) {
+          if (!(await run("Calming the pool: borrower demand to 50%", stress(5000), segButton(5000)))) return;
+        }
+      }
       if (!(await runStep(s))) return toast("info", "Autopilot paused", "Press it again to continue from this step.");
     }
     const [p, m] = await Promise.all([retry(() => api("/api/pool")), retry(me)]);
@@ -939,8 +973,8 @@ async function autopilot() {
     if (p.utilBps < line) {
       const t = line < 9200 ? 9200 : 9400;
       if (!(await run(`Starting a run: borrower demand to ${t / 100}%`, stress(t), segButton(t)))) return;
-    }
-    toast("info", "The run has started", "The hosted keeper checks the pool about every 10 seconds. Watch your money move.");
+      toast("info", "The run has started", "The hosted keeper checks the pool about every 10 seconds. Watch your money move.");
+    } else toast("info", "The pool is already past your line", "Someone else's run is on. The keeper sends your exit on its next check.");
   } catch (e) {
     toast("error", "Autopilot stopped", `${explain((e as Error).message)}. Press it again to continue.`);
   } finally {
@@ -1143,6 +1177,8 @@ if (cfg.market) {
 $("#use-burner").onclick = () => connect("burner");
 $("#use-freighter").onclick = () => connect("freighter");
 $("#autopilot").onclick = () => autopilot();
+// The link itself scrolls to the demo; this also starts it.
+$("#hero-run").onclick = () => void autopilot();
 for (const s of STEPS) stepButton(s).onclick = () => runStep(s);
 for (const b of $$<HTMLButtonElement>(".seg button")) {
   const bps = Number(b.dataset.util);
@@ -1151,6 +1187,7 @@ for (const b of $$<HTMLButtonElement>(".seg button")) {
 for (const [input, output] of [["#t-util", "#o-util"], ["#t-q4w", "#o-q4w"]]) {
   $<HTMLInputElement>(input).oninput = (e) => ($(output).textContent = (e.target as HTMLInputElement).value);
 }
+$("#t-util").addEventListener("input", () => renderLineWarning(!$<HTMLInputElement>("#t-util").disabled));
 // The buttons start disabled in the HTML so a click before this script has
 // loaded the config is never silently lost.
 $("#nav-connect").onclick = (e) => {

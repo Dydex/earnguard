@@ -360,6 +360,10 @@ input[type="range"]:disabled { opacity: 0.5; }
 .buyer-grid p { margin: 0; }
 .buy-deal { font-size: 15px; color: #c3cad4; }
 .buy-deal b { color: var(--ink); }
+.buy-risk, .step p.line-warn { padding: 10px 12px; border-radius: 10px; background: rgba(255, 181, 71, 0.12); color: var(--ink); font-size: 13px; }
+.buy-risk { margin: 12px 0; }
+.step p.line-warn { margin-top: 12px; }
+.buy-risk b, .line-warn b { color: var(--warn); }
 .book { margin: 0; display: grid; gap: 10px; }
 .book div { display: flex; justify-content: space-between; align-items: baseline; gap: 16px; padding-bottom: 10px; border-bottom: 1px solid var(--line); }
 .book dt { font-size: 13.5px; color: var(--muted); }

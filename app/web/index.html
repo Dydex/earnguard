@@ -53,7 +53,7 @@
           only go to you.
         </p>
         <div class="cta">
-          <a class="btn primary lg" href="#play">Run the 2-minute demo</a>
+          <a class="btn primary lg" id="hero-run" href="#play">Start Autopilot: the 2-minute demo</a>
           <a class="btn ghost lg" href="#break">Try to break it</a>
         </div>
         <div class="outcome" id="outcome" aria-label="Recorded result, with and without a guard"></div>
@@ -158,7 +158,7 @@
               <button class="btn" id="use-burner" disabled>Use a burner key</button>
               <button class="btn ghost" id="use-freighter" disabled>Varial / Freighter</button>
             </div>
-            <p class="muted small" id="wallet-info">A burner key is created in this browser and never leaves it.</p>
+            <p class="muted small" id="wallet-info">A burner key is a throwaway test wallet. It is created in this browser and never leaves it.</p>
           </div>
 
           <ol class="steps" id="steps">
@@ -192,15 +192,16 @@
                 <p>The guard stores it on chain and checks it again when the exit runs.</p>
                 <div class="policy">
                   <label class="range">
-                    <span>Exit when utilization reaches <b><output id="o-util">90</output>%</b></span>
+                    <span>Exit when <b><output id="o-util">90</output>%</b> of the pool is lent out (its utilization)</span>
                     <input type="range" id="t-util" min="50" max="93" step="1" value="90" />
                   </label>
                   <label class="range">
-                    <span>or the backstop has <b><output id="o-q4w">30</output>%</b> queued to leave</span>
+                    <span>or <b><output id="o-q4w">30</output>%</b> of the pool's insurance fund (its backstop) is queued to leave</span>
                     <input type="range" id="t-q4w" min="5" max="100" step="5" value="30" />
                   </label>
-                  <label class="toggle"><input type="checkbox" id="t-ice" checked /><span class="knob" aria-hidden="true"></span> or the pool is put on ice</label>
+                  <label class="toggle"><input type="checkbox" id="t-ice" checked /><span class="knob" aria-hidden="true"></span> or the pool is put on ice: Blend stops new borrowing</label>
                 </div>
+                <p class="line-warn" id="line-warn" role="status" hidden></p>
                 <a class="step-tx" hidden target="_blank" rel="noopener">view tx</a>
               </div>
               <button class="btn sm" disabled>Arm</button>
@@ -208,9 +209,9 @@
             <li class="step" data-step="sign">
               <div class="step-body">
                 <h3>Sign the exit order</h3>
-                <p>One signature, held by the hosted keeper. It can only send your USDCx to you, and you can close this page.</p>
-                <label class="toggle"><input type="checkbox" id="t-ladder" /><span class="knob" aria-hidden="true"></span> sign a ladder: a third, a third, then the rest</label>
-                <p class="fine">When free cash is short, Blend refuses a withdrawal of everything, but a smaller rung can still get out.</p>
+                <p>One signature, held by our keeper, a bot that watches the pool. It can only send your USDCx to you, and you can close this page.</p>
+                <label class="toggle"><input type="checkbox" id="t-ladder" /><span class="knob" aria-hidden="true"></span> leave in three parts (a ladder): a third, a third, then the rest</label>
+                <p class="fine">When free cash is short, Blend refuses a withdrawal of everything, but a smaller part can still get out.</p>
               </div>
               <button class="btn sm" disabled>Sign</button>
             </li>
@@ -247,7 +248,7 @@
           </div>
 
           <div class="panel" aria-labelledby="feed-title">
-            <div class="panel-head"><h3 id="feed-title">Keeper</h3><span class="muted small">hosted: keeps watching after you close this page</span></div>
+            <div class="panel-head"><h3 id="feed-title">Keeper</h3><span class="muted small">the bot that sends your exit, even after you close this page</span></div>
             <ul class="feed" id="keeper-log"><li class="empty">No order yet. Sign one in step 5.</li></ul>
           </div>
         </div>
@@ -348,6 +349,7 @@
             </label>
           </div>
           <p class="buy-deal" id="buy-deal"></p>
+          <p class="buy-risk"><b>Your cash gets stuck.</b> This pool has no cash, so you cannot withdraw until borrowers repay or another buyer takes over from you. Nobody can say how long that takes. The fee is your pay for that risk.</p>
           <button class="btn primary" id="buy-run" type="submit" disabled>Sign and send my offer</button>
           <p class="muted small" id="buy-wallet"></p>
         </form>
@@ -361,7 +363,6 @@
           <div class="buy-out" id="buy-out" aria-live="polite"><p class="muted small">Your result shows up here.</p></div>
         </div>
       </div>
-      <p class="muted small">You end up with a deposit in a pool that has no cash, so you wait for borrowers to repay, or for a buyer of your own. That risk is what the fee pays for.</p>
     </section>
 
     <section class="section" id="proof" aria-labelledby="proof-title">
