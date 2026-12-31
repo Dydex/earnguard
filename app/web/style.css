@@ -351,6 +351,23 @@ input[type="range"]:disabled { opacity: 0.5; }
 .attack-sum { min-height: 1.6em; margin: 0 0 14px; font-size: 15px; color: #c3cad4; }
 .attack-sum b { color: var(--safe); }
 
+/* ------------------------------------------------------------- be the buyer */
+
+.buyer-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; margin-bottom: 14px; }
+.buyer-grid .panel { display: flex; flex-direction: column; gap: 14px; }
+.buyer-grid .policy { margin-top: 0; }
+.buyer-grid .btn { align-self: flex-start; }
+.buyer-grid p { margin: 0; }
+.buy-deal { font-size: 15px; color: #c3cad4; }
+.buy-deal b { color: var(--ink); }
+.book { margin: 0; display: grid; gap: 10px; }
+.book div { display: flex; justify-content: space-between; align-items: baseline; gap: 16px; padding-bottom: 10px; border-bottom: 1px solid var(--line); }
+.book dt { font-size: 13.5px; color: var(--muted); }
+.book dd { margin: 0; font: 620 15px var(--mono); text-align: right; }
+.buy-out { display: grid; gap: 8px; font-size: 14px; color: #c3cad4; }
+.buy-out b { color: var(--safe); }
+.buy-out.bad b { color: var(--hot); }
+
 /* ------------------------------------------------------------- proof */
 
 .proof { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; margin-top: 28px; }
@@ -389,7 +406,7 @@ input[type="range"]:disabled { opacity: 0.5; }
 
 @media (max-width: 980px) {
   .hero { grid-template-columns: 1fr; gap: 36px; padding-top: 36px; }
-  .console, .sign-grid { grid-template-columns: 1fr; }
+  .console, .sign-grid, .buyer-grid { grid-template-columns: 1fr; }
   .proof, .attacks { grid-template-columns: 1fr 1fr; }
   #empty-list { grid-template-columns: 1fr 1fr; }
   #empty-list .attack:nth-child(n) { grid-column: auto; }

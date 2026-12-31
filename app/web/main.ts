@@ -1,5 +1,6 @@
 import { Chain, burnerWallet, explain, freighterAllowed, freighterWallet, type Config, type Wallet } from "./chain.ts";
 import { WITHDRAW_ALL, signExitOrder } from "../../keeper/order.ts";
+import { signBuy } from "../../keeper/handover.ts";
 import { findExits, handToKeeper } from "../../sdk/index.ts";
 import { cases, runCase, type Case, type Targets } from "../attacks.ts";
 import { handoverCases, type HandoverTargets } from "../handover-cases.ts";
@@ -856,6 +857,7 @@ function renderWallet() {
     : "A burner key is created in this browser and never leaves it.";
   $("#use-burner").classList.toggle("ghost", kind !== "burner");
   $("#use-freighter").classList.toggle("ghost", kind !== "freighter");
+  if (cfg.market) renderOffer();
 }
 
 let connecting = false;
@@ -1031,6 +1033,109 @@ renderCases({
     `${refused} of ${emptyList.length - 1} other tries refused with the expected error.`,
 });
 
+// ---------------------------------------------------------------- be the buyer
+
+const lotInput = $<HTMLInputElement>("#t-lot");
+const feeInput = $<HTMLInputElement>("#t-fee");
+const buyTermsNow = () => ({ lot: BigInt(lotInput.value) * 10_000_000n, fee_bps: Math.round(Number(feeInput.value) * 100) });
+const marketPool = { id: cfg.market?.pool ?? "", spec: poolSpec };
+const marketHandover = { id: cfg.market?.handover ?? "", spec: await chain.spec("handover") };
+
+function renderOffer() {
+  const { lot, fee_bps } = buyTermsNow();
+  $("#o-lot").textContent = lotInput.value;
+  $("#o-fee").textContent = feeInput.value;
+  $("#buy-deal").innerHTML =
+    `You pay in <b>${usd(lot)}</b>. You get a deposit of <b>${usd(lot)}</b> and about <b>${usd((lot * BigInt(fee_bps)) / 10_000n)}</b> back in cash.`;
+  $("#buy-wallet").textContent = wallet
+    ? `Signs with ${short(wallet.address)}. Test USDCx is added if you need it.`
+    : "No wallet connected: this makes a testnet key in your browser and gets it free test USDCx. The first time can take up to a minute.";
+}
+
+async function loadBook() {
+  const b = await api("/api/market");
+  $("#book-stuck").textContent = `${usd(b.stuck)} USDCx`;
+  $("#book-cash").textContent = `${usd(b.cash)} USDCx`;
+  $("#book-fee").textContent = `${b.maxFeeBps / 100}%`;
+  return b;
+}
+
+/** What this account has deposited in the empty pool, read from the chain. */
+async function boughtDeposit(address: string, rate: bigint): Promise<bigint> {
+  const p = await chain.view<any>(marketPool.id, poolSpec, "get_positions", { address }, address);
+  return (collateralOf(p) * rate) / 1_000_000_000_000n;
+}
+
+async function buy() {
+  const out = $("#buy-out");
+  const btn = $("#buy-run");
+  const say = (html: string, bad = false) => {
+    out.className = `buy-out${bad ? " bad" : ""}`;
+    out.innerHTML = html;
+  };
+  if (busy || autopiloting) return toast("info", "One thing at a time", "Another step is still running. Try again when it is done.");
+  if (!wallet) await connect("burner");
+  if (!wallet || busy) return;
+  busy = true;
+  btn.setAttribute("aria-busy", "true");
+  renderStress();
+  const w = wallet;
+  const terms = { buyer: w.address, ...buyTermsNow() };
+  try {
+    say("<p>Checking your test USDCx…</p>");
+    await actions.fund();
+    if ((await chain.balance(cfg.assets.usdc, w.address)) < terms.lot) {
+      say("<p>Getting test USDCx…</p>");
+      await actions.faucet();
+    }
+    say("<p>Waiting for your signature…</p>");
+    const latest = (await chain.server.getLatestLedger()).sequence;
+    const order = await signBuy({
+      handover: marketHandover,
+      pool: marketPool,
+      asset: cfg.market!.asset,
+      // Refuse a sale more than 1% smaller than the cash put in.
+      terms: { ...terms, min_take: (terms.lot * 99n) / 100n },
+      validUntilLedger: latest + 120, // about 10 minutes
+      networkPassphrase: cfg.passphrase,
+      signer: async (preimage) => ({ signature: await w.signAuth(preimage.toXDR("base64")), publicKey: w.address }),
+    });
+    say("<p>Offer signed. The keeper is matching it…</p>");
+    const r = await api("/api/offer", { order });
+    say(
+      `<p><b>Matched.</b> The seller left with ${usd(r.paid)} USDCx from a pool that could not pay them. You earned ${usd(r.fee)}.</p>` +
+        `<p id="buy-held">Reading your deposit from the chain…</p>` +
+        `<a href="${cfg.explorer}/tx/${r.hash}" target="_blank" rel="noopener">see the transaction ↗</a>`,
+    );
+    const held = await retry(async () => boughtDeposit(w.address, BigInt((await loadBook()).bRate))).catch(() => null);
+    $("#buy-held").textContent = held === null ? "Your deposit could not be read just now; the transaction link shows it." : `Your deposit in this pool, read from the chain: ${usd(held)} USDCx.`;
+  } catch (e) {
+    const text = (e as Error).message;
+    say(
+      /^FeeTooHigh/.test(text)
+        ? `<p><b>No deal.</b> The contract refused it: you asked for ${terms.fee_bps / 100}%, and this seller signed for at most ${cfg.market!.maxFeeBps / 100}%. Nothing moved. Lower the fee and try again.</p>`
+        : `<p><b>Not matched.</b> ${esc(explain(text))}</p>`,
+      true,
+    );
+  } finally {
+    busy = false;
+    btn.removeAttribute("aria-busy");
+    renderOffer();
+    await refresh();
+  }
+}
+
+if (cfg.market) {
+  $("#buyer").hidden = false;
+  lotInput.oninput = feeInput.oninput = renderOffer;
+  $<HTMLFormElement>("#buy-form").onsubmit = (e) => {
+    e.preventDefault();
+    void buy();
+  };
+  renderOffer();
+  loadBook().catch((e) => console.warn("market:", (e as Error).message));
+}
+
 // ---------------------------------------------------------------- wiring
 
 $("#use-burner").onclick = () => connect("burner");
@@ -1073,7 +1178,7 @@ $("#stale-reload").onclick = () => location.reload();
 document.addEventListener("visibilitychange", () => document.visibilityState === "visible" && checkDeployment());
 setInterval(checkDeployment, 30_000);
 
-for (const id of ["#use-burner", "#use-freighter", "#autopilot", "#nav-connect", "#attack-run", "#empty-run"]) $<HTMLButtonElement>(id).disabled = false;
+for (const id of ["#use-burner", "#use-freighter", "#autopilot", "#nav-connect", "#attack-run", "#empty-run", "#buy-run"]) $<HTMLButtonElement>(id).disabled = false;
 // Returning visitors pick up where they left off: a burner key from this
 // browser, or Freighter if it has already allowed this site (no popup).
 const lastWallet = localStorage.getItem(WALLET_KEY) ?? (localStorage.getItem("earnguard.burner") ? "burner" : "none");

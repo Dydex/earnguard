@@ -26,6 +26,8 @@ export interface Config {
   keeper: string;
   contracts: { guard: string; pool: string; backstop: string; poolFactory: string };
   assets: { usdc: string };
+  /** The empty pool behind "Be the buyer". */
+  market?: { pool: string; handover: string; asset: string; maxFeeBps: number };
 }
 
 export interface Wallet {

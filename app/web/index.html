@@ -323,7 +323,45 @@
       <p class="attack-sum" id="empty-sum" aria-live="polite"></p>
       <ul class="attacks" id="empty-list"></ul>
       <p class="muted small" id="empty-record"></p>
-      <p class="muted small">It needs a buyer who has signed an offer and still has the cash, and there is no market of buyers yet. The buyer takes on the pool's risk. If interest has pushed debts above all deposits, the buyer must also pay in that gap.</p>
+      <p class="muted small">It needs a buyer who has signed an offer and still has the cash, and there is no market of buyers yet (<a href="#buyer">try being one</a>). The buyer takes on the pool's risk. If interest has pushed debts above all deposits, the buyer must also pay in that gap.</p>
+    </section>
+
+    <section class="section" id="buyer" aria-labelledby="buyer-title" hidden>
+      <div class="section-head">
+        <div>
+          <p class="eyebrow">The other side</p>
+          <h2 class="section-title" id="buyer-title">Be the buyer.</h2>
+          <p class="muted">Take over part of a stuck deposit yourself. You sign one offer in your browser. The keeper matches it with the seller's order and pays the network fee. The seller is a test account of ours, the money is free test money, and the transaction is real.</p>
+        </div>
+      </div>
+      <div class="buyer-grid">
+        <form class="panel" id="buy-form">
+          <div class="panel-head"><h3>Your offer</h3></div>
+          <div class="policy">
+            <label class="range">
+              <span>Cash you put in <b><output id="o-lot">50</output> USDCx</b></span>
+              <input type="range" id="t-lot" min="10" max="100" step="10" value="50" />
+            </label>
+            <label class="range">
+              <span>Fee you ask for <b><output id="o-fee">1</output>%</b></span>
+              <input type="range" id="t-fee" min="0" max="5" step="0.25" value="1" />
+            </label>
+          </div>
+          <p class="buy-deal" id="buy-deal"></p>
+          <button class="btn primary" id="buy-run" type="submit" disabled>Sign and send my offer</button>
+          <p class="muted small" id="buy-wallet"></p>
+        </form>
+        <div class="panel" aria-labelledby="book-title">
+          <div class="panel-head"><h3 id="book-title">The seller</h3><span class="state hot" id="book-state">stuck</span></div>
+          <dl class="book">
+            <div><dt>Deposit they cannot withdraw</dt><dd id="book-stuck">–</dd></div>
+            <div><dt>Cash left in the whole pool</dt><dd id="book-cash">–</dd></div>
+            <div><dt>Most they will pay a buyer</dt><dd id="book-fee">–</dd></div>
+          </dl>
+          <div class="buy-out" id="buy-out" aria-live="polite"><p class="muted small">Your result shows up here.</p></div>
+        </div>
+      </div>
+      <p class="muted small">You end up with a deposit in a pool that has no cash, so you wait for borrowers to repay, or for a buyer of your own. That risk is what the fee pays for.</p>
     </section>
 
     <section class="section" id="proof" aria-labelledby="proof-title">
