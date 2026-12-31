@@ -27,8 +27,14 @@ jobs:
       # shell: bash adds pipefail, so tee does not hide a failed canary.
       - shell: bash
         run: node scripts/canary.ts https://earnguard.vercel.app | tee canary.log
+      # The other side: buy part of a stuck deposit as a fresh visitor.
+      - if: always()
+        shell: bash
+        run: node scripts/offer.ts https://earnguard.vercel.app | tee offer.log
       - if: always()
         uses: actions/upload-artifact@v4
         with:
           name: canary
-          path: canary.log
+          path: |
+            canary.log
+            offer.log
