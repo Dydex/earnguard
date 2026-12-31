@@ -12,7 +12,7 @@
 
 import { Address, Operation, authorizeInvocation, nativeToScVal, xdr, type Keypair } from "@stellar/stellar-sdk";
 import type { Bound } from "../scripts/lib/net.ts";
-import { REQUEST_WITHDRAW, REQUEST_WITHDRAW_COLLATERAL } from "./order.ts";
+import { REQUEST_WITHDRAW, REQUEST_WITHDRAW_COLLATERAL, type AuthSigner } from "./order.ts";
 
 export const REQUEST_SUPPLY_COLLATERAL = 2;
 
@@ -102,12 +102,12 @@ interface SignParams<T> {
   terms: T;
   validUntilLedger: number;
   networkPassphrase: string;
-  signer: Keypair;
+  signer: AuthSigner;
 }
 
 async function sign(p: SignParams<unknown>, publicKey: string, tree: xdr.SorobanAuthorizedInvocation) {
   const entry = await authorizeInvocation({
-    signer: p.signer,
+    signer: p.signer as Keypair,
     publicKey,
     validUntilLedgerSeq: p.validUntilLedger,
     invocation: tree,

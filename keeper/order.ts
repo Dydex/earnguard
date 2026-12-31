@@ -79,6 +79,9 @@ export function exitInvocation(
   });
 }
 
+/** A Keypair, or a wallet asked to sign the authorization preimage. */
+export type AuthSigner = Keypair | ((preimage: xdr.HashIdPreimage) => Promise<Uint8Array | { signature: Uint8Array; publicKey: string }>);
+
 /**
  * Sign an exit order. `signer` is a Keypair in scripts, or a wallet callback
  * (e.g. Freighter's signAuthEntry) in the browser.
@@ -92,7 +95,7 @@ export async function signExitOrder(p: {
   supply: bigint;
   validUntilLedger: number;
   networkPassphrase: string;
-  signer: Keypair | ((preimage: xdr.HashIdPreimage) => Promise<Uint8Array | { signature: Uint8Array; publicKey: string }>);
+  signer: AuthSigner;
 }): Promise<ExitOrder> {
   const entry = await authorizeInvocation({
     signer: p.signer as Keypair,
