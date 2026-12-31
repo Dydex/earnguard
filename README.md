@@ -130,6 +130,35 @@ backstop queue, pool on ice, whichever comes first), re-checked by the contract
 | What a review found | a self-review of each contract, by the AI tool that helped write the code: no way found to take a deposit, and every limit it found is written down. Nobody independent has reviewed it ([docs/security-reviews.md](docs/security-reviews.md)) |
 <!-- facts:end -->
 
+## What testers said
+
+We asked people to try the live demo on 31 December 2026 and write down what confused them. Two posted their answers as GitHub issues, and are quoted here with their permission. This is feedback on a testnet demo; nobody has used Earn Guard with real money.
+
+**RaymondAbiola** ([issue #1](https://github.com/Dydex/earnguard/issues/1))
+
+> I tested Autopilot and the buyer flow on the live app. Both worked from start to finish.
+
+> My line was 90%, but the exit happened at about 92%. I wasn't sure which number had triggered it.
+
+**dumbdev** ([issue #2](https://github.com/Dydex/earnguard/issues/2))
+
+> The exit guard makes sense for a large deposit, because the money can only go back to you. I'd wait for an audit, a mainnet version and more than one keeper.
+
+> I wouldn't be a buyer at 1% without knowing how long the cash could be stuck.
+
+**What we changed the same day**
+
+| They told us | Now |
+|---|---|
+| Autopilot could skip the run when the shared pool was already past the line | It calms the pool before you sign, and the pool's own reset is more reliable |
+| Nothing warned you that the pool was already past your line | A warning shows next to the slider |
+| It was unclear whether 90% or 92% triggered the exit | The result gives your line and the level the pool reached |
+| The buyer's risk was easy to miss | It is right above the button |
+| The main button only scrolled down | It starts Autopilot |
+| Terms such as "backstop" and "burner key" were not explained | The demo explains them in plain words |
+
+**Not solved:** there is still no outside audit, no mainnet version and only one hosted keeper. Nobody can tell a buyer how long their cash would be stuck.
+
 ## What it does not do
 
 - **First out, not guaranteed out.** It gets you out early. It cannot create cash. If less is free than you hold, a ladder of smaller orders takes what is there. Once nothing is free, only a handover to a willing buyer helps.
