@@ -103,7 +103,9 @@ to this: no custody, one signed exit, a hosted relayer, a cash condition, and a
 minimum payout we do not have. [Fire Exit](https://github.com/Johnnn3/fire-exit)
 also signs a Blend exit in advance, with smaller backup withdrawals like our
 ladder. What we have not seen in them is the handover: a way out once the pool is
-already empty. The guard's own part is the choice of line (share lent out,
+already empty. The nearest idea is [Unborrow](https://github.com/momimba/unborrow),
+where a dealer pays off a borrower's Blend loan in one transaction; ours is for
+the people who lent. The guard's own part is the choice of line (share lent out,
 backstop queue, pool on ice, whichever comes first), re-checked by the contract
 ([side by side](docs/how-it-works.md#prior-art)).
 

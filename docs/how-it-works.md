@@ -315,7 +315,7 @@ directories, on 2026-12-23 and again on 2026-12-27.
 
 Until 28 December this page said we had found no other depositor-side exit.
 That was wrong: we had missed two entries, both named Postern. This is how we
-read their public repos that day, checked again on 29 December. On 30 December
+read their public repos that day, checked again on 29 and 31 December. On 30 December
 we found one more, [Fire Exit](https://github.com/Johnnn3/fire-exit): a Blend
 exit signed in advance, with backup withdrawals of all, half and a quarter. That
 is close to our ladder, so the ladder is not something only we have.
@@ -325,7 +325,7 @@ is close to our ladder, so the ladder is not something only we have.
 | Repo created | 2026-12-24 | 2026-12-24 | 2026-12-19 |
 | Where the money sits | your own Blend position | your own position | a Postern vault you deposit into |
 | What you sign | one order per exit | one exit | a deposit into the vault |
-| What sets it off | lent-out share, backstop queue or pool on ice, whichever comes first; the contract re-reads them | the relayer's timing, with an optional "cash below" condition its contract re-checks | 27 on-chain rules, including oracle jumps and code or admin changes |
+| What sets it off | lent-out share, backstop queue or pool on ice, whichever comes first; the contract re-reads them | its relayer, on an oracle price jump or a pool that stops being active (not checked by the contract), plus an optional "cash below" condition its contract re-checks | 27 on-chain rules, including oracle jumps and code or admin changes |
 | Once the pool is empty | a buyer can take over the deposit ([Handover](#handover-a-way-out-of-an-empty-pool)) | – | – |
 | Partial exits | a ladder of orders | – | staged exits |
 | Minimum payout | **no** | yes | – |
@@ -344,7 +344,10 @@ too late.
 Other entries work on neighbouring problems: SohamJuneja/parachute (created
 2026-12-17) and DarkFlamerDev/liqward (2026-12-25) protect borrowers from
 liquidation, and Dakshhhhh-ops/firebreak (2026-12-15) lets anyone pause
-borrowing on a bad oracle price.
+borrowing on a bad oracle price. [Unborrow](https://github.com/momimba/unborrow)
+(2026-12-25) is the closest to our handover: a dealer repays a borrower's Blend
+loan for part of the collateral, in one transaction both sides signed. It gets
+borrowers out; Handover gets depositors out of a pool with no cash.
 
 ## The open problem this answers
 
