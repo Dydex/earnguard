@@ -1049,7 +1049,7 @@ function renderOffer() {
     `You pay in <b>${usd(lot)}</b>. You get a deposit of <b>${usd(lot)}</b> and about <b>${usd((lot * BigInt(fee_bps)) / 10_000n)}</b> back in cash.`;
   $("#buy-wallet").textContent = wallet
     ? `Signs with ${short(wallet.address)}. Test USDCx is added if you need it.`
-    : "No wallet connected: this makes a testnet key in your browser and gets it free test USDCx. The first time can take up to a minute.";
+    : "No wallet connected: this makes a testnet key in your browser and gets it free test USDCx. The first offer takes about a minute, later ones a few seconds.";
 }
 
 async function loadBook() {
@@ -1082,7 +1082,7 @@ async function buy() {
   const w = wallet;
   const terms = { buyer: w.address, ...buyTermsNow() };
   try {
-    say("<p>Checking your test USDCx…</p>");
+    say((await chain.exists(w.address)) ? "<p>Checking your test USDCx…</p>" : "<p>Opening a testnet account. This is the slow part, and it happens once…</p>");
     await actions.fund();
     if ((await chain.balance(cfg.assets.usdc, w.address)) < terms.lot) {
       say("<p>Getting test USDCx…</p>");
